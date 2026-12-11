@@ -1,3 +1,4 @@
+import {shortPasswordRole} from './admin-password.mjs';
 import {loadHospitality} from './hospitality-admin.mjs';
 import {hospitalityUISource} from './hospitality-ui.mjs';
 import {loadSyncJournal} from './sync-journal.mjs';
@@ -35,6 +36,7 @@ async function roleOf(request,env){
   const token=request.headers.get('Authorization')?.match(/^Bearer ([^\s]+)$/)?.[1];
   if(await equalSecret(token,env.ADMIN_MODERATOR_TOKEN))return 'moderator';
   if(await equalSecret(token,env.ADMIN_VIEWER_TOKEN))return 'viewer';
+  if(env.ADMIN_MODERATOR_PASSWORD){try{return await shortPasswordRole(request,env,token);}catch{return 'limited';}}
   return null;
 }
 export async function handleAdmin(request,env){
@@ -56,7 +58,8 @@ export async function handleAdmin(request,env){
   const origin=request.headers.get('Origin');
   if(origin&&origin!==url.origin)return json(403,{error:'origin'});
   const role=await roleOf(request,env);
-  if(!role){
+  if(role==='limited')return json(429,{error:'rate_limited'});
+  if(!role||role==='invalid'){
     const address=request.headers.get('CF-Connecting-IP');
     if(address&&env.REVIEW_RATE&&!(await env.REVIEW_RATE.limit({key:'admin-auth:'+address})).success)return json(429,{error:'rate_limited'});
     return json(401,{error:'unauthorized'});

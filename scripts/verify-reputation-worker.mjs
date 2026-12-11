@@ -35,6 +35,10 @@ assert.equal((await req('/admin')).status,200);
 const mod=await req('/admin/api/session',env.ADMIN_MODERATOR_TOKEN);
 assert.equal(mod.status,200,'Moderator authentication failed');
 assert.equal((await mod.json()).role,'moderator');
+if(env.ADMIN_MODERATOR_PASSWORD){
+ const short=await req('/admin/api/session',env.ADMIN_MODERATOR_PASSWORD);
+ assert.equal(short.status,200,'Short password authentication failed');assert.equal((await short.json()).role,'moderator');
+}
 if(env.ADMIN_VIEWER_TOKEN){
  const viewer=await req('/admin/api/session',env.ADMIN_VIEWER_TOKEN);
  assert.equal(viewer.status,200);assert.equal((await viewer.json()).role,'viewer');

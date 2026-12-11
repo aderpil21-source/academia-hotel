@@ -19,4 +19,5 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ADMIN_MODERATOR_TOKEN: ${{ secrets.ADMIN_MODERATOR_TOKEN }}
           ADMIN_VIEWER_TOKEN: ${{ secrets.ADMIN_VIEWER_TOKEN }}
+          ADMIN_MODERATOR_PASSWORD: ${{ secrets.ADMIN_MODERATOR_PASSWORD }}
         run: node scripts/verify-reputation-worker.mjs
