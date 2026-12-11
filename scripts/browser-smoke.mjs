@@ -77,8 +77,43 @@ try {
     assert.ok(!desktop.exceptionDetails, desktop.exceptionDetails?.exception?.description);
     console.log(desktop.result.value);
   }
+  await openPage('/double-room.html', '#equipment-tab');
+  const room = await command('Runtime.evaluate', {
+    expression: `(() => {
+      document.querySelector('#equipment-tab').click();
+      if (document.querySelector('#equipment-panel').hidden) throw Error('Equipment tab did not open');
+      document.querySelector('[data-photo]').click();
+      if (!document.querySelector('#photo-dialog').open) throw Error('Room photo did not open');
+      return document.querySelector('a[href="booking.html?room=double"]').getAttribute('href');
+    })()`,
+    returnByValue: true,
+  });
+  assert.equal(room.result.value, 'booking.html?room=double', room.exceptionDetails?.exception?.description);
+  await openPage('/booking.html?room=double', '#chosen-room:not([hidden])');
+  const booking = await command('Runtime.evaluate', {
+    expression: `(() => {
+      document.querySelector('#book').requestSubmit();
+      return document.querySelector('#request').open && document.querySelector('#request-summary').textContent.includes('Двухместный стандарт');
+    })()`,
+    returnByValue: true,
+  });
+  assert.equal(booking.result.value, true, 'Room selection did not reach the booking request');
+  console.log('Standalone room, photo dialog and booking selection passed');
 } finally {
   socket.close();
+}
+
+async function openPage(path, selector) {
+  await command('Page.navigate', { url: 'http://127.0.0.1:8080' + path });
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const state = await command('Runtime.evaluate', {
+      expression: 'document.readyState === "complete" && Boolean(document.querySelector(' + JSON.stringify(selector) + '))',
+      returnByValue: true,
+    });
+    if (state.result.value) return;
+    await new Promise(resolve => setTimeout(resolve, 150));
+  }
+  throw new Error('Page did not initialize: ' + path);
 }
 
 function exerciseGuestJourney() {
