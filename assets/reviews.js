@@ -52,8 +52,8 @@ const curated = [
     "excerpt": true
   }
 ];
-const sources = new Set(['TopHotels','101Hotels','Яндекс Карты','Яндекс Путешествия','Островок']);
-const allowedHosts = new Set(['tophotels.ru','101hotels.com','yandex.ru','yandex.com','travel.yandex.ru','ostrovok.ru']);
+const sources = new Set(['TopHotels','101Hotels','Яндекс Карты','Яндекс Путешествия','Островок','2ГИС','Отелло']);
+const allowedHosts = new Set(['tophotels.ru','101hotels.com','yandex.ru','yandex.com','travel.yandex.ru','ostrovok.ru','2gis.ru','otello.ru']);
 function safeSource(review) {
   try {
     const url = new URL(review.url);
@@ -68,11 +68,11 @@ function selectReviews(reviews) {
   return reviews.filter(review => {
     const max = Number(review.maxRating ?? 5);
     return (max === 5 || max === 10) && Number.isFinite(Number(review.rating)) && Number(review.rating) >= 0 && Number(review.rating) <= max &&
-      typeof review.text === 'string' && review.text.trim() &&
+      (review.ratingOnly === true || (typeof review.text === 'string' && review.text.trim())) &&
       (!review.source || trustedImported(review));
   }).sort((a,b) => (Number(b.rating)/Number(b.maxRating ?? 5)) - (Number(a.rating)/Number(a.maxRating ?? 5)) || (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0))
     .filter(review => {
-      const key = review.id ? (review.source || 'site') + '|' + review.id : [review.name, review.createdAt, review.rating, review.maxRating ?? 5, review.text.trim().toLocaleLowerCase('ru').replace(/\s+/g,' ')].join('|');
+      const key = review.id ? (review.source || 'site') + '|' + review.id : [review.name, review.createdAt, review.rating, review.maxRating ?? 5, (review.text || '').trim().toLocaleLowerCase('ru').replace(/\s+/g,' ')].join('|');
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -97,7 +97,7 @@ function addReview(review) {
   name.textContent = review.name || 'Гость';
   const text = document.createElement('p');
   text.className = 'review-text';
-  text.textContent = review.excerpt ? '«' + review.text + '…»' : review.text;
+  text.textContent = review.ratingOnly ? 'Оценка без текстового отзыва' : review.excerpt ? '«' + review.text + '…»' : review.text;
   if (review.summary) text.setAttribute('aria-label', 'Краткое содержание отзыва');
   const meta = document.createElement('p');
   meta.className = 'review-source';
@@ -152,7 +152,7 @@ try {
     }
   } else showIndex(snapshot.ratings);
   const importedKeys = new Set(imported.map(r => [r.source,String(r.name).toLocaleLowerCase('ru'),String(r.createdAt).slice(0,10)].join('|')));
-  fallback = fallback.filter(r => !importedKeys.has([r.source,String(r.name).toLocaleLowerCase('ru'),String(r.createdAt).slice(0,10)].join('|')));
+  fallback = fallback.filter(r => !(r.source === 'TopHotels' && snapshot.sourceStatus?.TopHotels?.coverage === 'all_listed_records_including_rating_only') && !importedKeys.has([r.source,String(r.name).toLocaleLowerCase('ru'),String(r.createdAt).slice(0,10)].join('|')));
   render([...imported,...fallback]);
 } catch { /* Keep locally available reviews. */ }
 const own = [], external = [];
