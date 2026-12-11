@@ -1,0 +1,19 @@
+services:
+  site:
+    volumes:
+      - ./deploy/reviews-location.conf:/etc/nginx/optional/reviews.conf:ro
+  reviews:
+    image: node:24.19.0-alpine
+    restart: unless-stopped
+    user: "1000:1000"
+    working_dir: /app
+    command: ["node", "reviews/server.mjs"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      REVIEWS_HOST: 0.0.0.0
+      REVIEWS_DB: /data/reviews.sqlite
+    volumes:
+      - ./reviews:/app/reviews:ro
+      - ./var/reviews:/data
