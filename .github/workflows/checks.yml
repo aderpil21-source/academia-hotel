@@ -65,5 +65,5 @@ jobs:
     timeout-minutes: 7
     steps:
       - uses: actions/checkout@v4
-      - name: Verify protected Amvera image
+      - name: Verify password-protected staging
         run: bash scripts/staging-smoke.sh

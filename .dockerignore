@@ -1,6 +1,6 @@
 **
 !Dockerfile
-!Dockerfile.amvera
+!Dockerfile.staging
 !*.html
 !assets/
 !assets/**
@@ -8,5 +8,5 @@
 !reviews/**
 !deploy/
 !deploy/nginx.conf
-!deploy/amvera-nginx.conf
+!deploy/staging-nginx.conf
 !deploy/start-staging.mjs

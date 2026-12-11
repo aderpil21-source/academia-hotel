@@ -4,7 +4,7 @@ WORKDIR /app
 COPY *.html /srv/site/
 COPY assets/ /srv/site/assets/
 COPY reviews/ ./reviews/
-COPY deploy/amvera-nginx.conf /etc/nginx/staging.conf
+COPY deploy/staging-nginx.conf /etc/nginx/staging.conf
 COPY deploy/start-staging.mjs ./deploy/start-staging.mjs
 USER 1000:1000
 ENV REVIEWS_DB=/data/reviews.sqlite REVIEWS_JOURNAL=DELETE

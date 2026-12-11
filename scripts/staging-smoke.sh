@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-docker build -f Dockerfile.amvera -t academia-staging:test .
+docker build -f Dockerfile.staging -t academia-staging:test .
 password="$(openssl rand -hex 20)"
 export STAGING_HTPASSWD="$(docker run --rm -i --user root --entrypoint sh academia-staging:test -c 'apk add --no-cache apache2-utils >/dev/null && htpasswd -niB qa' <<< "$password")"
 docker run -d --name academia-staging-test --tmpfs /data:rw,uid=1000,gid=1000 \
