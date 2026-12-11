@@ -28,7 +28,17 @@
       "rating": 7.9,
       "maxRating": 10,
       "url": "https://ostrovok.ru/hotel/russia/kaliningrad/mid6684148/gostinitsa_akademicheskaia/",
-      "observedAt": "2026-12-11 (доступная копия)"
+      "observedAt": "2026-12-11 (доступная копия)",
+      "reviewCount": 17
+    },
+    {
+      "source": "2ГИС",
+      "rating": 4.8,
+      "maxRating": 5,
+      "url": "https://2gis.ru/kaliningrad/firm/70000001018563837/tab/reviews",
+      "observedAt": "2026-12-11",
+      "reviewCount": 36,
+      "ratingCount": 113
     }
   ],
   "reviews": [
@@ -62,7 +72,7 @@
       "createdAt": "2020-12-21",
       "rating": 9.5,
       "maxRating": 10,
-      "text": "Просторные современные номера, парковка и доступная цена. Из минусов — удалённость от центра, маленький телевизор, отсутствие чайника и завтрака.",
+      "text": "Просторные современные номера, парковка и доступная цена. Из минусов — удалённость от центра, маленький телевизор, отсутствие чайника и выбора завтрака.",
       "summary": true
     },
     {
@@ -88,98 +98,137 @@
       "summary": true
     },
     {
-      "id": "public-summary:Юлия Захарова:2025-03-23",
+      "id": "tophotels:2678583",
       "source": "TopHotels",
-      "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+      "url": "https://tophotels.ru/review/2678583",
       "name": "Юлия Захарова",
       "createdAt": "2025-03-23",
       "rating": 4.67,
       "maxRating": 5,
-      "text": "Гостиница находится вдали от центра; напротив есть остановка транспорта.",
+      "text": "Быстрое заселение, вместительный шкаф и остановка рядом. Не понравился жёсткий матрас и расстояние до центра.",
       "summary": true
     },
     {
-      "id": "public-summary:Валентина:2025-03-10",
+      "id": "tophotels:2676297",
       "source": "TopHotels",
-      "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+      "url": "https://tophotels.ru/review/2676297",
       "name": "Валентина",
       "createdAt": "2025-03-10",
       "rating": 4.33,
       "maxRating": 5,
-      "text": "Условия для ночёвки устроили, персонал приветливый; отмечена слабая шумоизоляция.",
+      "text": "Устроило размещение на ночь и доброжелательное обслуживание. Из окон сквозило.",
       "summary": true
     },
     {
-      "id": "public-summary:Elena-5626:2019-11-17",
+      "id": "tophotels:2594113",
       "source": "TopHotels",
-      "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
-      "name": "Elena-5626",
-      "createdAt": "2019-11-17",
+      "url": "https://tophotels.ru/review/2594113",
+      "name": "Лина",
+      "createdAt": "2024-04-16",
       "rating": 5,
       "maxRating": 5,
-      "text": "Гостиница находится в спокойном районе на северо-востоке Калининграда.",
-      "summary": true
+      "ratingOnly": true
     },
     {
-      "id": "public-summary:Татьяна:2021-09-27",
+      "id": "tophotels:2573642",
       "source": "TopHotels",
-      "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
-      "name": "Татьяна",
-      "createdAt": "2021-09-27",
-      "rating": 4,
-      "maxRating": 5,
-      "text": "В межсезонье в номере было холодно; не хватало чайника. Гость не рекомендует гостиницу.",
-      "summary": true
-    },
-    {
-      "id": "public-summary:Елена:2023-12-20",
-      "source": "TopHotels",
-      "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+      "url": "https://tophotels.ru/review/2573642",
       "name": "Елена",
       "createdAt": "2023-12-20",
       "rating": 5,
       "maxRating": 5,
-      "text": "Во время экскурсионной поездки понравились удобные кровати и качество постельных принадлежностей.",
+      "text": "Удобные кровати, кондиционер, оснащение ванной и хорошее транспортное сообщение.",
       "summary": true
     },
     {
-      "id": "public-summary:Ольга:2021-08-18",
+      "id": "tophotels:2229458",
       "source": "TopHotels",
-      "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+      "url": "https://tophotels.ru/review/2229458",
+      "name": "Татьяна",
+      "createdAt": "2021-09-27",
+      "rating": 4,
+      "maxRating": 5,
+      "text": "Не рекомендует проживание в межсезонье из-за холода и отсутствия чайника.",
+      "summary": true
+    },
+    {
+      "id": "tophotels:2211358",
+      "source": "TopHotels",
+      "url": "https://tophotels.ru/review/2211358",
       "name": "Ольга",
       "createdAt": "2021-08-18",
       "rating": 5,
       "maxRating": 5,
-      "text": "Понравились чистота, обслуживание и магазины поблизости; телевизор показался маленьким.",
+      "text": "Удобно добираться до центра, рядом магазины и кафе; понравились ремонт и уборка.",
       "summary": true
     },
     {
-      "id": "public-summary:Максим Гуров:2021-03-26",
+      "id": "tophotels:2171208",
       "source": "TopHotels",
-      "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+      "url": "https://tophotels.ru/review/2171208",
       "name": "Максим Гуров",
       "createdAt": "2021-03-26",
       "rating": 5,
       "maxRating": 5,
-      "text": "Отмечены чистота, простор и тепло в номере. Питьевую воду предлагалось брать в кулере на этаже или в магазине.",
+      "text": "Тёплый просторный номер, регулярная уборка и большие окна. Вода доступна в кулере.",
+      "summary": true
+    },
+    {
+      "id": "tophotels:2553625",
+      "source": "TopHotels",
+      "url": "https://tophotels.ru/review/2553625",
+      "name": "диляра",
+      "createdAt": "2020-08-17",
+      "rating": 5,
+      "maxRating": 5,
+      "ratingOnly": true
+    },
+    {
+      "id": "tophotels:2088038",
+      "source": "TopHotels",
+      "url": "https://tophotels.ru/review/2088038",
+      "name": "Elena-5626",
+      "createdAt": "2019-11-17",
+      "rating": 5,
+      "maxRating": 5,
+      "text": "Тихий район; пеший маршрут в центр проходит мимо городских достопримечательностей.",
       "summary": true
     }
   ],
   "sourceStatus": {
     "101Hotels": {
       "reportedCount": 27,
-      "observedAt": "2026-12-11",
-      "coverage": "partial"
+      "importedCount": 5,
+      "coverage": "5_text_reviews_visible",
+      "observedAt": "2026-12-11"
     },
     "TopHotels": {
       "reportedCount": 9,
-      "observedAt": "2026-12-11",
-      "coverage": "partial"
+      "importedCount": 9,
+      "coverage": "all_listed_records_including_rating_only",
+      "observedAt": "2026-12-11"
     },
     "Яндекс Путешествия": {
       "reportedCount": 608,
       "observedAt": "2026-12-11",
       "coverage": "search_index_cached"
+    },
+    "Островок": {
+      "reportedCount": 17,
+      "coverage": "aggregate_only",
+      "observedAt": "2026-12-11"
+    },
+    "2ГИС": {
+      "reportedCount": 36,
+      "ratingCount": 113,
+      "coverage": "aggregate_only",
+      "observedAt": "2026-12-11"
+    },
+    "Отелло": {
+      "reportedCount": 37,
+      "coverage": "cached_count_only_overlaps_2gis",
+      "url": "https://otello.ru/hotel/70000001018563837/reviews",
+      "observedAt": "2026-12-11"
     }
   }
 }
