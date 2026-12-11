@@ -99,6 +99,22 @@ try {
   });
   assert.equal(booking.result.value, true, 'Room selection did not reach the booking request');
   console.log('Standalone room, photo dialog and booking selection passed');
+  await openPage('/rooms.html', '[data-room]');
+  await command('Runtime.evaluate', {
+    expression: "setTimeout(() => document.querySelector('[data-room]').click(), 0)",
+    returnByValue: true,
+  });
+  let catalogDestination = false;
+  for (let attempt = 0; attempt < 50 && !catalogDestination; attempt++) {
+    const current = await command('Runtime.evaluate', {
+      expression: "location.pathname === '/booking.html' && location.search === '?room=single' && Boolean(document.querySelector('#chosen-room:not([hidden])'))",
+      returnByValue: true,
+    });
+    catalogDestination = current.result.value;
+    if (!catalogDestination) await new Promise(resolve => setTimeout(resolve, 150));
+  }
+  assert.equal(catalogDestination, true, 'Catalog booking button did not preserve room type');
+  console.log('Catalog booking routes to the matching room request');
 } finally {
   socket.close();
 }
@@ -133,6 +149,9 @@ function exerciseGuestJourney() {
   find('#nav a[href="#booking"]').click();
   check(menu.getAttribute('aria-expanded') === 'false', 'Menu did not close after navigation');
 
+  menu.click();
+  find('main').click();
+  check(menu.getAttribute('aria-expanded') === 'false', 'Outside click did not close the menu');
   menu.click();
   find('#nav a').focus();
   find('#nav a').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

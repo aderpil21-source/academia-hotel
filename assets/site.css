@@ -104,3 +104,29 @@ main .masthead{background:#fff}
 .review-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;flex-wrap:wrap}.hospitality-index{display:flex;align-items:flex-start;gap:14px;padding:20px 24px;border:1px solid #e5dfd1;background:#fff;border-radius:20px;box-shadow:0 10px 32px #171f290b;max-width:100%}.hospitality-index[hidden]{display:none}.hospitality-mark{color:#c39b45;font-size:42px;line-height:1}.hospitality-label{font-size:12px;letter-spacing:.04em;color:#29345b}.hospitality-value{color:#29345b;line-height:1.15}.hospitality-value strong{font-size:42px;letter-spacing:-.05em}.hospitality-value small,.hospitality-caption{font-size:13px;color:#586071}.hospitality-method{font-size:12px;max-width:260px;margin-top:8px;color:#586071}.hospitality-method summary{cursor:pointer}.hospitality-method p{margin:8px 0}.hospitality-method a{color:inherit}
 
 .review-more{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:14px;margin:16px 0 24px}.review-more .btn[hidden]{display:none}.review-text{max-height:none;overflow:visible;display:block;white-space:pre-wrap}
+
+/* Keep floating controls above page content and below native dialogs. */
+:root{--layer-header:5;--layer-chat-trigger:9;--layer-chat-panel:10;--layer-skip-link:20;--motion-fast:160ms;--motion-panel:220ms;--motion-ease:cubic-bezier(.2,.7,.3,1)}
+.header{z-index:var(--layer-header)}
+.chat-launch{z-index:var(--layer-chat-trigger)}
+.chat{z-index:var(--layer-chat-panel)}
+.skip-link{z-index:var(--layer-skip-link)}
+:where(a,button,input,select,textarea,summary):focus-visible{outline:2px solid #ca0f3e;outline-offset:4px}
+.btn:focus-visible,.chat-launch:focus-visible{box-shadow:0 0 0 2px #fff}
+.btn:active,.chat-launch:active{transform:scale(.985)}
+.room,.route .place{transition:box-shadow var(--motion-panel) var(--motion-ease),border-color var(--motion-fast)}
+.room:focus-within{border-color:#ca0f3e;box-shadow:0 8px 26px #29345b15}
+@media(hover:hover) and (pointer:fine){.room:hover,.route .place:hover{box-shadow:0 8px 26px #29345b15}}
+@media(max-width:800px){.header .nav>.links.open{overscroll-behavior:contain;background:rgb(255 255 255 / 97%);backdrop-filter:blur(14px)}}
+@media(prefers-reduced-motion:no-preference){
+ .hero-copy,.masthead-copy{animation:hotel-hero-in 360ms var(--motion-ease) both}
+ .chat:not([hidden]),.links.open,dialog[open]{animation:hotel-panel-in var(--motion-panel) var(--motion-ease) both}
+ dialog[open]::backdrop{animation:hotel-backdrop-in var(--motion-fast) ease-out both}
+}
+@media(prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto}
+ .btn:active,.chat-launch:active,.room:hover img,.room-image-button:hover img{transform:none}
+}
+@keyframes hotel-hero-in{from{opacity:.4;transform:translateY(9px)}to{opacity:1;transform:none}}
+@keyframes hotel-panel-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes hotel-backdrop-in{from{opacity:0}to{opacity:1}}
