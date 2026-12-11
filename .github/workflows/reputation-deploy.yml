@@ -39,7 +39,7 @@ jobs:
           for(const k of ['ADMIN_MODERATOR_TOKEN','ADMIN_VIEWER_TOKEN']) {
             if(e[k]&&!/^[a-f0-9]{64}$/i.test(e[k]))throw Error(k+' must be 64 random hex characters');
           }
-          if(e.ADMIN_MODERATOR_PASSWORD&&!/^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9])[\x21-\x7e]{8}$/.test(e.ADMIN_MODERATOR_PASSWORD))throw Error('ADMIN_MODERATOR_PASSWORD must be eight ASCII characters including upper/lowercase, digit and symbol');
+          if(e.ADMIN_MODERATOR_PASSWORD&&!/^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9])[\x21-\x7e]{8,12}$/.test(e.ADMIN_MODERATOR_PASSWORD))throw Error('ADMIN_MODERATOR_PASSWORD must be 8 to 12 ASCII characters including upper/lowercase, digit and symbol');
           if(e.ADMIN_VIEWER_TOKEN&&e.ADMIN_VIEWER_TOKEN===e.ADMIN_MODERATOR_TOKEN)throw Error('Role secrets must differ');
           JS
       - name: Check D1 and apply migrations

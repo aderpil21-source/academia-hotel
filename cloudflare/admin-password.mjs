@@ -1,5 +1,5 @@
 // Optional short password. The high-entropy moderator token stays available for emergency access.
-export const validShortPassword=s=>typeof s==='string'&&/^[\x21-\x7e]{8}$/.test(s)&&/[A-Z]/.test(s)&&/[a-z]/.test(s)&&/\d/.test(s)&&/[^A-Za-z0-9]/.test(s);
+export const validShortPassword=s=>typeof s==='string'&&/^[\x21-\x7e]{8,12}$/.test(s)&&/[A-Z]/.test(s)&&/[a-z]/.test(s)&&/\d/.test(s)&&/[^A-Za-z0-9]/.test(s);
 export async function shortPasswordRole(request,env,token,now=Date.now()){
  if(!validShortPassword(env.ADMIN_MODERATOR_PASSWORD)||!validShortPassword(token))return null;
  const address=request.headers.get('CF-Connecting-IP');
