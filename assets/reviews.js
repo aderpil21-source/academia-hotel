@@ -23,9 +23,45 @@ try {
   if (!response.ok) throw new Error('Reviews unavailable');
   const data = await response.json();
   if (!Array.isArray(data.reviews)) throw new Error('Unexpected response');
-  data.reviews.forEach(addReview);
-  status.textContent = data.reviews.length ? '' : 'Здесь пока нет отзывов.';
-  form.hidden = false;
+  const reviews = [...data.reviews].sort((a, b) => Number(b.rating) - Number(a.rating));
+  const positive = reviews.filter(review => Number(review.rating) >= 4 && Number(review.rating) <= 5);
+  const filters = document.createElement('div');
+  filters.className = 'review-actions';
+  filters.style.marginTop = '0';
+  filters.setAttribute('role', 'group');
+  filters.setAttribute('aria-label', 'Фильтр отзывов');
+  const positiveButton = document.createElement('button');
+  const allButton = document.createElement('button');
+  for (const button of [positiveButton, allButton]) {
+    button.type = 'button';
+    button.setAttribute('aria-controls', 'review-list');
+  }
+  positiveButton.textContent = 'Положительные (4–5 из 5)';
+  allButton.textContent = 'Все отзывы';
+  filters.append(positiveButton, allButton);
+  const filterStatus = document.createElement('p');
+  filterStatus.className = 'review-source';
+  filterStatus.setAttribute('role', 'status');
+  list.before(filters, filterStatus);
+  function renderReviews(showAll) {
+    const visible = showAll ? reviews : positive;
+    positiveButton.className = showAll ? 'btn outline' : 'btn';
+    allButton.className = showAll ? 'btn' : 'btn outline';
+    positiveButton.setAttribute('aria-pressed', String(!showAll));
+    allButton.setAttribute('aria-pressed', String(showAll));
+    list.replaceChildren();
+    visible.forEach(addReview);
+    filterStatus.textContent = !reviews.length
+      ? 'Здесь пока нет отзывов.'
+      : !visible.length
+        ? 'Положительных отзывов пока нет. Выберите «Все отзывы».'
+        : 'Показано ' + visible.length + ' из ' + reviews.length + ' загруженных отзывов.';
+  }
+  positiveButton.addEventListener('click', () => renderReviews(false));
+  allButton.addEventListener('click', () => renderReviews(true));
+  renderReviews(false);
+  status.textContent = '';
+  form.hidden = data.acceptsSubmissions === false;
 } catch {
   status.textContent = 'Отзывы доступны на внешних площадках.';
 }
