@@ -50,7 +50,7 @@ jobs:
       - run: |
           node scripts/build-yandex-site.mjs
           mkdir -p site/assets
-          cp ./*.html site/
+          cp ./*.html robots.txt sitemap.xml site/
           cp -r assets/. site/assets/
           cp site-ru/assets/published-reviews.json site/assets/
           for page in index about rooms booking single-room double-room comfort-room services offers guests news contacts gallery feedback feedback-qr; do
