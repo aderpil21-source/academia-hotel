@@ -74,8 +74,15 @@ function addReview(review) {
   card.className = 'place';
   const rating = document.createElement('p');
   rating.className = 'review-rating';
-  rating.textContent = '★★★★★  5 из 5';
-  if (Number(review.maxRating) === 10) rating.textContent += ' (10/10 в источнике)';
+  const stars = document.createElement('span');
+  stars.className = 'review-stars';
+  stars.setAttribute('aria-hidden', 'true');
+  stars.textContent = '★★★★★';
+  const score = document.createElement('span');
+  score.className = 'review-score';
+  score.textContent = '5 из 5';
+  if (Number(review.maxRating) === 10) score.textContent += ' (10/10 в источнике)';
+  rating.append(stars, score);
   const name = document.createElement('strong');
   name.textContent = review.name || 'Гость';
   const text = document.createElement('p');
