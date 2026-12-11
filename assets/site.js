@@ -23,8 +23,8 @@ function answer(s){s=s.toLowerCase();if(/администратор|челове
   if (!chat.hidden) {
     toggleChat(false);
   } else if (menu.getAttribute('aria-expanded') === 'true') {
+    menu.focus({ preventScroll: true });
     $('#nav').classList.remove('open');
     menu.setAttribute('aria-expanded', 'false');
-    menu.focus();
   }
 });

@@ -90,8 +90,8 @@ function exerciseGuestJourney() {
 
   menu.click();
   find('#nav a').focus();
-  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  check(document.activeElement === menu, 'Escape did not restore menu focus');
+  find('#nav a').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  check(document.activeElement === menu, 'Escape did not restore menu focus: ' + document.activeElement.tagName + ' #' + document.activeElement.id + '; expanded=' + menu.getAttribute('aria-expanded'));
 
   const arrival = find('#arrive');
   const departure = find('#depart');
