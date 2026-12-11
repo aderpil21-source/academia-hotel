@@ -1,0 +1,38 @@
+name: Prepare Russian hotel hosting package
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/yandex-preview.yml'
+      - 'scripts/build-yandex-site.mjs'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts && npm test
+      - run: pip install Pillow
+      - run: python prepare_photos.py
+      - run: node scripts/build-yandex-site.mjs
+      - name: Verify site package
+        run: |
+          for file in index.html about.html booking.html feedback.html assets/published-reviews.json; do test -s "site-ru/$file"; done
+          grep -q 'data-reviews-mode="snapshot"' site-ru/about.html
+          python -m json.tool site-ru/assets/published-reviews.json >/dev/null
+          du -sh site-ru
+      - uses: actions/upload-artifact@v4
+        with:
+          name: academia-hotel-russian-hosting
+          path: site-ru/
+          if-no-files-found: error
+          retention-days: 7
