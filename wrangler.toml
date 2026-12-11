@@ -6,7 +6,8 @@ preview_urls = false
 
 [vars]
 REVIEWS_SITE_ORIGIN = "https://aderpil21-source.github.io"
-REVIEWS_ENABLE_SUBMISSIONS = "true"
+REVIEWS_ENABLE_SUBMISSIONS = "false"
+REVIEWS_GUEST_ENABLED = "false"
 
 [[d1_databases]]
 binding = "REVIEWS_DB"

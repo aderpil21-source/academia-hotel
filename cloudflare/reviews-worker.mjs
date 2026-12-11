@@ -1,3 +1,4 @@
+import {handleGuestFeedback} from './guest-feedback.mjs';
 import {listPublishedImports} from './review-import.mjs';
 import {handleAdmin} from './admin.mjs';
 import { normalizeReview } from '../reviews/validation.mjs';
@@ -46,6 +47,7 @@ async function reviewFromBody(request) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/feedback' || url.pathname.startsWith('/feedback/') || url.pathname === '/api/v1/guest-review') return handleGuestFeedback(request,env);
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return handleAdmin(request,env);
     if (url.pathname === '/healthz' && request.method === 'GET') return response(200, { status: 'ok' });
     if (url.pathname !== path) return response(404, { error: 'not_found' });

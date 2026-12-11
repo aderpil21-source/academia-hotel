@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFile} from 'node:fs/promises';
+import {handleGuestFeedback} from '../cloudflare/guest-feedback.mjs';
+test('guest form is disabled by default and consent is required; low ratings are pending',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ for(const file of ['0001_reviews.sql','0005_guest_consent.sql'])db.exec(await readFile(new URL('../cloudflare/migrations/'+file,import.meta.url),'utf8'));
+ const env={REVIEWS_ENABLE_SUBMISSIONS:'true',REVIEW_RATE:{limit:async()=>({success:true})},REVIEWS_DB:{prepare:sql=>({bind:(...args)=>({run:async()=>db.prepare(sql).run(...args)})})}};
+ const base='https://worker.example',payload={name:'Guest',rating:1,text:'Тестовый отзыв с низкой оценкой.',consent:true,policyVersion:'v1'};
+ const send=(body,origin=base)=>handleGuestFeedback(new Request(base+'/api/v1/guest-review',{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json',Origin:origin,'CF-Connecting-IP':'192.0.2.1'}:{},...(body?{body:JSON.stringify(body)}:{})}),env);
+ assert.equal((await (await send()).json()).enabled,false);
+ assert.equal((await send(payload)).status,503);
+ Object.assign(env,{REVIEWS_GUEST_ENABLED:'true',REVIEWS_GUEST_POLICY_URL:'https://example.com/policy',REVIEWS_GUEST_POLICY_VERSION:'v1'});
+ assert.equal((await (await send()).json()).enabled,true);
+ assert.equal((await send(payload,'https://evil.example')).status,403);
+ assert.equal((await send({...payload,consent:false})).status,422);
+ assert.equal((await send({...payload,policyVersion:'v0'})).status,409);
+ assert.equal((await send(payload)).status,202);
+ assert.equal((await send(payload)).status,202);
+ assert.deepEqual({...db.prepare('SELECT rating,status,guest_consent_version FROM reviews').get()},{rating:1,status:'pending',guest_consent_version:'v1'});
+ assert.equal(db.prepare('SELECT count(*) AS n FROM reviews').get().n,1);
+});
+test('QR landing page includes all seven sources and no rating gate',async()=>{
+ const html=await readFile(new URL('../feedback.html',import.meta.url),'utf8');
+ for(const name of ['Яндекс Карты','Яндекс Путешествия','Островок','TopHotels','101Hotels','2ГИС','Отелло'])assert.ok(html.includes(name));
+ const svg=await readFile(new URL('../assets/feedback-qr.svg',import.meta.url),'utf8');
+ assert.match(svg,/viewBox="0 0 45 45"/);
+ assert.ok(svg.includes('https://aderpil21-source.github.io/academia-hotel/feedback.html'));
+});
