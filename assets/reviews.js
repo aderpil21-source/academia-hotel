@@ -60,13 +60,16 @@ function safeSource(review) {
     return sources.has(review.source) && url.protocol === 'https:' && allowedHosts.has(url.hostname) ? url.href : null;
   } catch { return null; }
 }
+function trustedImported(review) {
+  return Boolean(safeSource(review)) || (review.provider === 'travelline' && typeof review.source === 'string' && review.source.trim() && typeof review.id === 'string' && review.id);
+}
 function selectReviews(reviews) {
   const seen = new Set();
   return reviews.filter(review => {
     const max = Number(review.maxRating ?? 5);
-    return (max === 5 || max === 10) && Number.isFinite(Number(review.rating)) && Number(review.rating) > 0 && Number(review.rating) <= max &&
+    return (max === 5 || max === 10) && Number.isFinite(Number(review.rating)) && Number(review.rating) >= 0 && Number(review.rating) <= max &&
       typeof review.text === 'string' && review.text.trim() &&
-      (!review.source || safeSource(review));
+      (!review.source || trustedImported(review));
   }).sort((a,b) => (Number(b.rating)/Number(b.maxRating ?? 5)) - (Number(a.rating)/Number(a.maxRating ?? 5)) || (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0))
     .filter(review => {
       const key = review.id ? (review.source || 'site') + '|' + review.id : [review.name, review.createdAt, review.rating, review.maxRating ?? 5, review.text.trim().toLocaleLowerCase('ru').replace(/\s+/g,' ')].join('|');
@@ -103,7 +106,7 @@ function addReview(review) {
     link.href = url; link.target = '_blank'; link.rel = 'noopener';
     link.textContent = review.source;
     meta.append(link);
-  } else meta.append('Сайт гостиницы');
+  } else meta.append(review.source || 'Сайт гостиницы');
   card.append(rating,name,text,meta);
   list.append(card);
 }
@@ -132,14 +135,22 @@ function showIndex(ratings) {
   document.querySelector('#hospitality-index').hidden = false;
 }
 render(curated);
-let imported = [];
+let imported = [], fallback = curated;
 try {
   const res = await fetch(new URL('assets/review-snapshot.json',document.baseURI),{cache:'no-store',signal:AbortSignal.timeout(5000)});
   if (!res.ok) throw Error('snapshot unavailable');
   const snapshot = await res.json();
-  imported = Array.isArray(snapshot.reviews) ? snapshot.reviews.filter(safeSource) : [];
-  showIndex(snapshot.ratings);
-  render([...imported,...curated]);
+  imported = Array.isArray(snapshot.reviews) ? snapshot.reviews.filter(trustedImported) : [];
+  if (snapshot.provider === 'travelline' && snapshot.stats && Number.isFinite(snapshot.stats.averageRating) && snapshot.stats.averageRating >= 0 && snapshot.stats.averageRating <= 10 && Number.isSafeInteger(snapshot.stats.reviewsCount)) {
+    fallback = [];
+    if (snapshot.stats.reviewsCount > 0) {
+      document.querySelector('#hospitality-value').textContent = snapshot.stats.averageRating.toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
+      document.querySelector('#hospitality-caption').textContent = 'Средняя оценка · ' + snapshot.stats.reviewsCount.toLocaleString('ru-RU') + ' оценок';
+      document.querySelector('.hospitality-method p').textContent = 'Индекс отражает среднюю оценку по данным подключённых площадок, приведённую к единой десятибалльной шкале.';
+      document.querySelector('#hospitality-index').hidden = false;
+    }
+  } else showIndex(snapshot.ratings);
+  render([...imported,...fallback]);
 } catch { /* Keep locally available reviews. */ }
 const own = [], external = [];
 try {
@@ -159,7 +170,7 @@ try {
     offset = data.nextOffset;
   }
 } catch { incomplete = own.length > 0; }
-render([...external,...imported,...own,...curated]);
+render([...external,...imported,...own,...fallback]);
 if (form) form.addEventListener('submit', async event => {
   event.preventDefault();
   const button = form.querySelector('button');

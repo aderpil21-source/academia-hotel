@@ -1,4 +1,12 @@
 import { readFile, writeFile } from 'node:fs/promises';
+import { fetchTravelLine } from './travelline-reviews.mjs';
+const credentials={clientId:process.env.TL_CLIENT_ID,clientSecret:process.env.TL_CLIENT_SECRET,propertyId:process.env.TL_PROPERTY_ID};
+if (Object.values(credentials).some(Boolean)) {
+  const snapshot=await fetchTravelLine(credentials);
+  await writeFile(new URL('../assets/review-snapshot.json',import.meta.url),JSON.stringify(snapshot,null,2)+'\n');
+  console.log('TravelLine: '+snapshot.reviews.length+' text reviews, '+snapshot.stats.reviewsCount+' ratings in statistics');
+  process.exit(0);
+}
 const url = process.env.REVIEW_FEED_URL;
 if (!url) { console.log('::warning::REVIEW_FEED_URL is not configured; no external reviews were synchronized.'); process.exit(0); }
 if (new URL(url).protocol !== 'https:') throw Error('HTTPS required');

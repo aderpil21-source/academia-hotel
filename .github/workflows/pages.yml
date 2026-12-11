@@ -20,6 +20,9 @@ jobs:
       - name: Refresh authorized review feed
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
+          TL_CLIENT_ID: ${{ secrets.TL_CLIENT_ID }}
+          TL_CLIENT_SECRET: ${{ secrets.TL_CLIENT_SECRET }}
+          TL_PROPERTY_ID: ${{ vars.TL_PROPERTY_ID }}
           REVIEW_FEED_URL: ${{ secrets.REVIEW_FEED_URL }}
           REVIEW_FEED_TOKEN: ${{ secrets.REVIEW_FEED_TOKEN }}
         run: |
