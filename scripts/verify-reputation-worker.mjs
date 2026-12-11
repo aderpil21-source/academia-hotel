@@ -9,16 +9,32 @@ const base='https://academia-hotel-reviews.'+subdomain+'.workers.dev';
 async function req(path,token){
  return fetch(base+path,{headers:token?{Authorization:'Bearer '+token}:{},redirect:'error',signal:AbortSignal.timeout(15000)});
 }
-let health;
-for(let i=0;i<6;i++){
- try{health=await req('/healthz');if(health.ok)break;}catch{}
- await new Promise(r=>setTimeout(r,5000));
+// Wait for the actual admin binding, not merely the public health endpoint.
+let ready=false,lastStatus='no response';
+for(let i=0;i<15;i++){
+ try{
+  const health=await req('/healthz');
+  if(health.ok){
+   const anonymous=await req('/admin/api/session');
+   lastStatus=String(anonymous.status);
+   if(anonymous.status===401){
+    const body=await anonymous.json();
+    assert.equal(body.error,'unauthorized','Unexpected anonymous response');
+    ready=true;break;
+   }
+   if(![404,429,503].includes(anonymous.status))throw Error('Unexpected anonymous admin status '+anonymous.status);
+  }else lastStatus='health '+health.status;
+ }catch(e){
+  if(e.name!=='TimeoutError'&&e.name!=='AbortError'&&!(e instanceof TypeError))throw e;
+  lastStatus=e.name;
+ }
+ if(i<14)await new Promise(r=>setTimeout(r,5000));
 }
-assert.ok(health?.ok,'Live Worker unavailable');
+assert.ok(ready,'Admin readiness failed; last status: '+lastStatus);
 assert.equal((await req('/admin')).status,200);
-assert.equal((await req('/admin/api/session')).status,401,'Admin must deny anonymous requests');
 const mod=await req('/admin/api/session',env.ADMIN_MODERATOR_TOKEN);
-assert.equal(mod.status,200);assert.equal((await mod.json()).role,'moderator');
+assert.equal(mod.status,200,'Moderator authentication failed');
+assert.equal((await mod.json()).role,'moderator');
 if(env.ADMIN_VIEWER_TOKEN){
  const viewer=await req('/admin/api/session',env.ADMIN_VIEWER_TOKEN);
  assert.equal(viewer.status,200);assert.equal((await viewer.json()).role,'viewer');

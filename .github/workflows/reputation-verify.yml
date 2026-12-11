@@ -1,0 +1,22 @@
+name: Verify hotel reputation Worker
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Verify live Worker without redeployment
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.REPUTATION_CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ADMIN_MODERATOR_TOKEN: ${{ secrets.ADMIN_MODERATOR_TOKEN }}
+          ADMIN_VIEWER_TOKEN: ${{ secrets.ADMIN_VIEWER_TOKEN }}
+        run: node scripts/verify-reputation-worker.mjs
