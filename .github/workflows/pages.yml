@@ -23,8 +23,11 @@ jobs:
       - uses: actions/configure-pages@v5
       - run: |
           mkdir -p site/assets
-          cp index.html site/
-          cp -r assets/. site/assets/ 2>/dev/null || true
+          cp ./*.html site/
+          cp -r assets/. site/assets/
+          for page in index about rooms booking single-room double-room comfort-room services offers guests news contacts; do
+            test -s "site/${page}.html" || { echo "Missing page: ${page}.html"; exit 1; }
+          done
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
