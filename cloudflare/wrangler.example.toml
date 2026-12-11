@@ -1,0 +1,20 @@
+name = "academia-hotel-reviews"
+main = "./reviews-worker.mjs"
+compatibility_date = "2026-12-11"
+workers_dev = true
+preview_urls = false
+
+[vars]
+REVIEWS_SITE_ORIGIN = "https://aderpil21-source.github.io"
+REVIEWS_ENABLE_SUBMISSIONS = "false"
+
+[[d1_databases]]
+binding = "REVIEWS_DB"
+database_name = "academia-hotel-reviews"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[[ratelimits]]
+name = "REVIEW_RATE"
+namespace_id = "124039"
+simple = { limit = 3, period = 60 }
