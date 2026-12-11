@@ -1,3 +1,4 @@
+import {mergePublicFeed} from '../assets/review-catalog.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fetchYandexTravel, mergeYandexTravel } from './yandex-travel-reviews.mjs';
 import { fetchTravelLine } from './travelline-reviews.mjs';
@@ -25,14 +26,8 @@ const token = process.env.REVIEW_FEED_TOKEN;
 const res = await fetch(url,{headers: token ? {Authorization:'Bearer '+token}: {},redirect:'error',signal:AbortSignal.timeout(30000)});
 if (!res.ok) throw Error('Feed unavailable: '+res.status);
 const feed = await res.json();
-const hosts = {'Яндекс Карты':['yandex.ru','yandex.com'],'Яндекс Путешествия':['travel.yandex.ru'],'Островок':['ostrovok.ru'],'TopHotels':['tophotels.ru'],'101Hotels':['101hotels.com']};
-function valid(r) {
-  try { const u = new URL(r.url); return u.protocol === 'https:' && hosts[r.source]?.includes(u.hostname) && [5,10].includes(r.maxRating) && Number.isFinite(r.rating) && r.rating > 0 && r.rating <= r.maxRating; } catch { return false; }
-}
-if (!Array.isArray(feed.ratings)||!feed.ratings.length||!feed.ratings.every(valid)||!Array.isArray(feed.reviews)||!feed.reviews.every(r=>valid(r)&&typeof r.text==='string'&&r.text.trim()&&typeof r.name==='string'&&Number.isFinite(Date.parse(r.createdAt)))) throw Error('Invalid normalized partner feed');
 const file = new URL('../assets/review-snapshot.json',import.meta.url);
 const previous = JSON.parse(await readFile(file,'utf8'));
-const ratings = [...new Map([...previous.ratings,...feed.ratings.map(r=>({...r,observedAt:new Date().toISOString().slice(0,10)}))].map(r=>[r.source,r])).values()];
-const reviews = [...new Map([...previous.reviews,...feed.reviews].map(r=>[r.source+'|'+(r.id||r.name+'|'+r.createdAt+'|'+r.text),r])).values()];
-await writeFile(file,JSON.stringify({ratings,reviews},null,2)+'\n');
+const merged = mergePublicFeed(previous,feed);
+await writeFile(file,JSON.stringify(merged,null,2)+'\n');
 console.log('Updated authorized source snapshot');

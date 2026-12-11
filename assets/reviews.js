@@ -1,3 +1,4 @@
+import {safeSource, trustedImported, selectReviews, calculateIndex} from './review-catalog.mjs';
 const endpoint = new URL('api/v1/reviews', document.baseURI);
 const form = document.querySelector('#review-form');
 const list = document.querySelector('#review-list');
@@ -52,32 +53,6 @@ const curated = [
     "excerpt": true
   }
 ];
-const sources = new Set(['TopHotels','101Hotels','Яндекс Карты','Яндекс Путешествия','Островок','2ГИС','Отелло']);
-const allowedHosts = new Set(['tophotels.ru','101hotels.com','yandex.ru','yandex.com','travel.yandex.ru','ostrovok.ru','2gis.ru','otello.ru']);
-function safeSource(review) {
-  try {
-    const url = new URL(review.url);
-    return sources.has(review.source) && url.protocol === 'https:' && allowedHosts.has(url.hostname) ? url.href : null;
-  } catch { return null; }
-}
-function trustedImported(review) {
-  return Boolean(safeSource(review)) || (review.provider === 'travelline' && typeof review.source === 'string' && review.source.trim() && typeof review.id === 'string' && review.id);
-}
-function selectReviews(reviews) {
-  const seen = new Set();
-  return reviews.filter(review => {
-    const max = Number(review.maxRating ?? 5);
-    return (max === 5 || max === 10) && Number.isFinite(Number(review.rating)) && Number(review.rating) >= 0 && Number(review.rating) <= max &&
-      (review.ratingOnly === true || (typeof review.text === 'string' && review.text.trim())) &&
-      (!review.source || trustedImported(review));
-  }).sort((a,b) => (Number(b.rating)/Number(b.maxRating ?? 5)) - (Number(a.rating)/Number(a.maxRating ?? 5)) || (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0))
-    .filter(review => {
-      const key = review.id ? (review.source || 'site') + '|' + review.id : [review.name, review.createdAt, review.rating, review.maxRating ?? 5, (review.text || '').trim().toLocaleLowerCase('ru').replace(/\s+/g,' ')].join('|');
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-}
 function addReview(review) {
   const card = document.createElement('article');
   card.className = 'place';
@@ -127,12 +102,11 @@ function render(reviews) {
   status.textContent = selected.length ? (incomplete ? 'Не все отзывы удалось загрузить.' : '') : 'Пока нет доступных отзывов.';
 }
 function showIndex(ratings) {
-  const valid = Array.isArray(ratings) ? ratings.filter(r => safeSource(r) && Number.isFinite(r.rating) && [5,10].includes(r.maxRating) && r.rating > 0 && r.rating <= r.maxRating) : [];
-  const unique = [...new Map(valid.map(r => [r.source === 'Яндекс Путешествия' ? 'Яндекс Карты' : r.source,r])).values()];
-  if (!unique.length) return;
-  const average = unique.reduce((sum,r) => sum + r.rating / r.maxRating * 10,0) / unique.length;
+  const index = calculateIndex(ratings);
+  if (!index) return;
+  const average = index.value;
   document.querySelector('#hospitality-value').textContent = average.toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
-  document.querySelector('#hospitality-caption').textContent = 'Средняя оценка · ' + unique.length + ' источника';
+  document.querySelector('#hospitality-caption').textContent = 'Средняя оценка · ' + index.sourceCount + ' источника';
   document.querySelector('#hospitality-index').hidden = false;
 }
 render(curated);
