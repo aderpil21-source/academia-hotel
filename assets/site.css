@@ -166,8 +166,9 @@ main .masthead{background:#fff}
  .home-overview-top{grid-template-columns:1fr}
  .home-highlights{grid-template-columns:1fr}
 }
-@media(max-width:680px){
- .home-hero .hero-grid{min-height:0}
+@media(max-width:900px){
+ .home-hero h1{font-size:clamp(30px,7.6vw,53px);overflow-wrap:anywhere}
+ .home-hero .hero-grid{display:flex;flex-direction:column;min-height:0}
  .home-hero .hero-copy{padding:32px 0 28px}
  .home-hero .hero-photo{min-height:0;height:clamp(215px,62vw,390px)}
  .home-hero .lead{font-size:16px;margin-bottom:20px}
