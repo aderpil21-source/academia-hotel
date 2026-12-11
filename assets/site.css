@@ -89,7 +89,7 @@ main .masthead{background:#fff}
 .reviews-layout h3{margin-top:0}
 .review-list{display:grid;gap:12px;margin-block:14px 22px}
 .place .review-rating{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:700;color:var(--ink)}
-.place .review-rating .review-stars{color:#E5A900;font-size:21px;letter-spacing:2px;line-height:1.2;font-family:Arial,sans-serif}
+.place .review-rating .review-stars{color:#F5B800;font-size:21px;letter-spacing:2px;line-height:1.2;font-family:Arial,sans-serif}
 .place .review-rating .review-score{color:var(--ink);font-size:13px;font-weight:600}
 .review-filter-label{display:inline-block;font-size:12px;color:var(--ink);background:#f5f5f7;border-radius:20px;padding:5px 12px}
 .review-text{overflow-wrap:anywhere;white-space:pre-wrap}

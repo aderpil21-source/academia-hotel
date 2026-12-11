@@ -5,6 +5,7 @@ const status = document.querySelector('#review-status');
 
 // Dated excerpts checked against the public source; not a live synchronization.
 const curated = [
+  { name: 'Сергей', rating: 10, maxRating: 10, text: 'В номере «Стандарт» организована отличная рабочая зона: удобный стол, розетки рядом, интернет летает.', createdAt: '2026-09-03', source: '101Hotels', url: 'https://101hotels.com/opinions/hotel/kaliningrad/gostinitsa_akademicheskaya_2.html', excerpt: true },
   {
     "name": "Елена",
     "rating": 5,
@@ -12,7 +13,7 @@ const curated = [
     "text": "Номера отличные с хорошими матрасами, подушками и одеялами.",
     "createdAt": "2023-12-20",
     "source": "TopHotels",
-    "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+    "url": "https://tophotels.ru/review/2573642",
     "excerpt": true
   },
   {
@@ -22,7 +23,7 @@ const curated = [
     "text": "Рядом есть продуктовый магазин SPAR",
     "createdAt": "2021-08-18",
     "source": "TopHotels",
-    "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+    "url": "https://tophotels.ru/review/2211358",
     "excerpt": true
   },
   {
@@ -32,7 +33,7 @@ const curated = [
     "text": "Очень много достоинств, чистота, порядок",
     "createdAt": "2021-03-26",
     "source": "TopHotels",
-    "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+    "url": "https://tophotels.ru/review/2171208",
     "excerpt": true
   },
   {
@@ -78,6 +79,7 @@ function addReview(review) {
   stars.className = 'review-stars';
   stars.setAttribute('aria-hidden', 'true');
   stars.textContent = '★★★★★';
+  stars.style.color = '#F5B800';
   const score = document.createElement('span');
   score.className = 'review-score';
   score.textContent = '5 из 5';
@@ -96,7 +98,7 @@ function addReview(review) {
   if (url) {
     const link = document.createElement('a');
     link.href = url; link.target = '_blank'; link.rel = 'noopener';
-    link.textContent = review.source + (review.excerpt ? ' · фрагмент отзыва' : ' · оригинал');
+    link.textContent = review.source + (review.excerpt ? ' · Читать полностью ↗' : ' ↗');
     meta.append(link);
   } else meta.append('Сайт гостиницы');
   card.append(rating,name,text,meta);
