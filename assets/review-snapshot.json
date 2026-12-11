@@ -12,14 +12,16 @@
       "rating": 4.56,
       "maxRating": 5,
       "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
-      "observedAt": "2026-12-11 (доступная копия)"
+      "observedAt": "2026-12-11",
+      "reviewCount": 9
     },
     {
       "source": "101Hotels",
       "rating": 9.3,
       "maxRating": 10,
       "url": "https://101hotels.com/opinions/hotel/kaliningrad/gostinitsa_akademicheskaya_2.html",
-      "observedAt": "2026-12-11"
+      "observedAt": "2026-12-11",
+      "reviewCount": 27
     },
     {
       "source": "Островок",
@@ -29,5 +31,155 @@
       "observedAt": "2026-12-11 (доступная копия)"
     }
   ],
-  "reviews": []
+  "reviews": [
+    {
+      "id": "public-summary:Сергей:2026-09-03",
+      "source": "101Hotels",
+      "url": "https://101hotels.com/opinions/hotel/kaliningrad/gostinitsa_akademicheskaya_2.html",
+      "name": "Сергей",
+      "createdAt": "2026-09-03",
+      "rating": 10,
+      "maxRating": 10,
+      "text": "Удобное место для командировки: рабочий стол, быстрый интернет, комфортная кровать и исправная техника.",
+      "summary": true
+    },
+    {
+      "id": "public-summary:Елена:2021-09-19",
+      "source": "101Hotels",
+      "url": "https://101hotels.com/opinions/hotel/kaliningrad/gostinitsa_akademicheskaya_2.html",
+      "name": "Елена",
+      "createdAt": "2021-09-19",
+      "rating": 8.4,
+      "maxRating": 10,
+      "text": "Тихий район с транспортом до центра, магазинами, кафе и историческими кварталами поблизости.",
+      "summary": true
+    },
+    {
+      "id": "public-summary:Наталья:2020-12-21",
+      "source": "101Hotels",
+      "url": "https://101hotels.com/opinions/hotel/kaliningrad/gostinitsa_akademicheskaya_2.html",
+      "name": "Наталья",
+      "createdAt": "2020-12-21",
+      "rating": 9.5,
+      "maxRating": 10,
+      "text": "Просторные современные номера, парковка и доступная цена. Из минусов — удалённость от центра, маленький телевизор, отсутствие чайника и завтрака.",
+      "summary": true
+    },
+    {
+      "id": "public-summary:Елизавета:2020-10-21",
+      "source": "101Hotels",
+      "url": "https://101hotels.com/opinions/hotel/kaliningrad/gostinitsa_akademicheskaya_2.html",
+      "name": "Елизавета",
+      "createdAt": "2020-10-21",
+      "rating": 8.1,
+      "maxRating": 10,
+      "text": "Командировка прошла хорошо: слаженная работа сотрудников, ежедневная уборка и удобное расположение.",
+      "summary": true
+    },
+    {
+      "id": "public-summary:Вероника:2020-08-28",
+      "source": "101Hotels",
+      "url": "https://101hotels.com/opinions/hotel/kaliningrad/gostinitsa_akademicheskaya_2.html",
+      "name": "Вероника",
+      "createdAt": "2020-08-28",
+      "rating": 10,
+      "maxRating": 10,
+      "text": "Удобный транспорт, чистый номер и отзывчивый сотрудник стойки регистрации.",
+      "summary": true
+    },
+    {
+      "id": "public-summary:Юлия Захарова:2025-03-23",
+      "source": "TopHotels",
+      "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+      "name": "Юлия Захарова",
+      "createdAt": "2025-03-23",
+      "rating": 4.67,
+      "maxRating": 5,
+      "text": "Гостиница находится вдали от центра; напротив есть остановка транспорта.",
+      "summary": true
+    },
+    {
+      "id": "public-summary:Валентина:2025-03-10",
+      "source": "TopHotels",
+      "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+      "name": "Валентина",
+      "createdAt": "2025-03-10",
+      "rating": 4.33,
+      "maxRating": 5,
+      "text": "Условия для ночёвки устроили, персонал приветливый; отмечена слабая шумоизоляция.",
+      "summary": true
+    },
+    {
+      "id": "public-summary:Elena-5626:2019-11-17",
+      "source": "TopHotels",
+      "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+      "name": "Elena-5626",
+      "createdAt": "2019-11-17",
+      "rating": 5,
+      "maxRating": 5,
+      "text": "Гостиница находится в спокойном районе на северо-востоке Калининграда.",
+      "summary": true
+    },
+    {
+      "id": "public-summary:Татьяна:2021-09-27",
+      "source": "TopHotels",
+      "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+      "name": "Татьяна",
+      "createdAt": "2021-09-27",
+      "rating": 4,
+      "maxRating": 5,
+      "text": "В межсезонье в номере было холодно; не хватало чайника. Гость не рекомендует гостиницу.",
+      "summary": true
+    },
+    {
+      "id": "public-summary:Елена:2023-12-20",
+      "source": "TopHotels",
+      "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+      "name": "Елена",
+      "createdAt": "2023-12-20",
+      "rating": 5,
+      "maxRating": 5,
+      "text": "Во время экскурсионной поездки понравились удобные кровати и качество постельных принадлежностей.",
+      "summary": true
+    },
+    {
+      "id": "public-summary:Ольга:2021-08-18",
+      "source": "TopHotels",
+      "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+      "name": "Ольга",
+      "createdAt": "2021-08-18",
+      "rating": 5,
+      "maxRating": 5,
+      "text": "Понравились чистота, обслуживание и магазины поблизости; телевизор показался маленьким.",
+      "summary": true
+    },
+    {
+      "id": "public-summary:Максим Гуров:2021-03-26",
+      "source": "TopHotels",
+      "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+      "name": "Максим Гуров",
+      "createdAt": "2021-03-26",
+      "rating": 5,
+      "maxRating": 5,
+      "text": "Отмечены чистота, простор и тепло в номере. Питьевую воду предлагалось брать в кулере на этаже или в магазине.",
+      "summary": true
+    }
+  ],
+  "sourceStatus": {
+    "101Hotels": {
+      "reportedCount": 27,
+      "observedAt": "2026-12-11",
+      "coverage": "partial"
+    },
+    "TopHotels": {
+      "reportedCount": 9,
+      "observedAt": "2026-12-11",
+      "coverage": "partial"
+    },
+    "Яндекс Путешествия": {
+      "reportedCount": 608,
+      "observedAt": "2026-12-11",
+      "coverage": "search_index_cached"
+    }
+  }
 }

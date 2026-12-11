@@ -98,13 +98,14 @@ function addReview(review) {
   const text = document.createElement('p');
   text.className = 'review-text';
   text.textContent = review.excerpt ? '«' + review.text + '…»' : review.text;
+  if (review.summary) text.setAttribute('aria-label', 'Краткое содержание отзыва');
   const meta = document.createElement('p');
   meta.className = 'review-source';
   const url = safeSource(review);
   if (url) {
     const link = document.createElement('a');
     link.href = url; link.target = '_blank'; link.rel = 'noopener';
-    link.textContent = review.source;
+    link.textContent = review.source + (review.summary ? ' · краткое содержание' : '');
     meta.append(link);
   } else meta.append(review.source || 'Сайт гостиницы');
   card.append(rating,name,text,meta);
@@ -150,6 +151,8 @@ try {
       document.querySelector('#hospitality-index').hidden = false;
     }
   } else showIndex(snapshot.ratings);
+  const importedKeys = new Set(imported.map(r => [r.source,String(r.name).toLocaleLowerCase('ru'),String(r.createdAt).slice(0,10)].join('|')));
+  fallback = fallback.filter(r => !importedKeys.has([r.source,String(r.name).toLocaleLowerCase('ru'),String(r.createdAt).slice(0,10)].join('|')));
   render([...imported,...fallback]);
 } catch { /* Keep locally available reviews. */ }
 const own = [], external = [];
