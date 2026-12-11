@@ -67,6 +67,16 @@ try {
   });
   assert.ok(!result.exceptionDetails, result.exceptionDetails?.exception?.description);
   console.log(result.result.value);
+  for (const width of [1024, 1280, 1440]) {
+    await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+    const desktop = await command('Runtime.evaluate', {
+      expression: '(' + exerciseDesktopLayout.toString() + ')(' + width + ')',
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    assert.ok(!desktop.exceptionDetails, desktop.exceptionDetails?.exception?.description);
+    console.log(desktop.result.value);
+  }
 } finally {
   socket.close();
 }
@@ -119,4 +129,26 @@ function exerciseGuestJourney() {
   check(document.activeElement === launcher, 'Escape did not restore chat focus');
   check(find('#chat').hidden && launcher.getAttribute('aria-expanded') === 'false', 'Concierge did not close');
   return 'Mobile menu, booking request and concierge passed';
+}
+
+async function exerciseDesktopLayout(width) {
+  await new Promise(requestAnimationFrame);
+  const logo = document.querySelector('.hotel-logo');
+  const box = logo.getBoundingClientRect();
+  if (!logo.naturalWidth || box.width < 210 || box.left < 0 || box.right > width) {
+    throw new Error('Hotel logo is missing or clipped at ' + width + 'px');
+  }
+  if (document.documentElement.scrollWidth > width) throw new Error('Horizontal overflow at ' + width + 'px');
+  const controls = [...document.querySelectorAll('#book input, #book select, #book > button')];
+  const bounds = controls.map(control => control.getBoundingClientRect());
+  if (bounds.length !== 5 || bounds.some(rect => Math.abs(rect.top - bounds[0].top) > 1 || Math.abs(rect.height - bounds[0].height) > 1)) {
+    throw new Error('Booking fields are not aligned at ' + width + 'px');
+  }
+  const cards = [...document.querySelectorAll('.room-price')];
+  const prices = cards.map(card => card.textContent.replace(/\s+/g, ' ').trim());
+  const expected = ['от 2 550 ₽ за сутки', 'от 2 750 ₽ за сутки', 'от 3 400 ₽ за сутки'];
+  if (prices.join('|') !== expected.join('|') || cards.some(card => !card.getBoundingClientRect().height)) {
+    throw new Error('Starting prices are missing at ' + width + 'px');
+  }
+  return 'Desktop layout and three starting prices passed at ' + width + 'px';
 }
