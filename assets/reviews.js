@@ -101,7 +101,7 @@ function addReview(review) {
   if (url) {
     const link = document.createElement('a');
     link.href = url; link.target = '_blank'; link.rel = 'noopener';
-    link.textContent = review.source + (review.excerpt ? ' · цитата' : '');
+    link.textContent = review.source;
     meta.append(link);
   } else meta.append('Сайт гостиницы');
   card.append(rating,name,text,meta);
