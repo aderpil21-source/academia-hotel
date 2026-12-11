@@ -1,0 +1,20 @@
+name = "academia-hotel-reviews"
+main = "cloudflare/reviews-worker.mjs"
+compatibility_date = "2026-12-11"
+workers_dev = true
+preview_urls = false
+
+[vars]
+REVIEWS_SITE_ORIGIN = "https://aderpil21-source.github.io"
+REVIEWS_ENABLE_SUBMISSIONS = "true"
+
+[[d1_databases]]
+binding = "REVIEWS_DB"
+database_name = "academia-hotel-reviews"
+database_id = "24f856c8-37fb-4338-83e3-dcd428318f42"
+migrations_dir = "cloudflare/migrations"
+
+[[ratelimits]]
+name = "REVIEW_RATE"
+namespace_id = "124039"
+simple = { limit = 3, period = 60 }
