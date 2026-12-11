@@ -3,70 +3,118 @@ const form = document.querySelector('#review-form');
 const list = document.querySelector('#review-list');
 const status = document.querySelector('#review-status');
 
+// Dated excerpts checked against the public source; not a live synchronization.
+const curated = [
+  {
+    "name": "Елена",
+    "rating": 5,
+    "maxRating": 5,
+    "text": "Номера отличные с хорошими матрасами, подушками и одеялами.",
+    "createdAt": "2023-12-20",
+    "source": "TopHotels",
+    "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+    "excerpt": true
+  },
+  {
+    "name": "Ольга",
+    "rating": 5,
+    "maxRating": 5,
+    "text": "Рядом есть продуктовый магазин SPAR",
+    "createdAt": "2021-08-18",
+    "source": "TopHotels",
+    "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+    "excerpt": true
+  },
+  {
+    "name": "Максим Гуров",
+    "rating": 5,
+    "maxRating": 5,
+    "text": "Очень много достоинств, чистота, порядок",
+    "createdAt": "2021-03-26",
+    "source": "TopHotels",
+    "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+    "excerpt": true
+  },
+  {
+    "name": "Вероника",
+    "rating": 10,
+    "maxRating": 10,
+    "text": "В номере было чистенько, уборщица часто наводила порядок.",
+    "createdAt": "2020-08-28",
+    "source": "101Hotels",
+    "url": "https://101hotels.com/opinions/hotel/kaliningrad/gostinitsa_akademicheskaya_2.html",
+    "excerpt": true
+  }
+];
+const sources = new Set(['TopHotels','101Hotels','Яндекс Карты','Яндекс Путешествия','Островок']);
+const allowedHosts = new Set(['tophotels.ru','101hotels.com','yandex.ru','yandex.com','travel.yandex.ru','ostrovok.ru']);
+function safeSource(review) {
+  try {
+    const url = new URL(review.url);
+    return sources.has(review.source) && url.protocol === 'https:' && allowedHosts.has(url.hostname) ? url.href : null;
+  } catch { return null; }
+}
+function selectReviews(reviews) {
+  const seen = new Set();
+  return reviews.filter(review => {
+    const max = Number(review.maxRating ?? 5);
+    return (max === 5 || max === 10) && Number(review.rating) === max &&
+      typeof review.text === 'string' && review.text.trim() &&
+      (!review.source || safeSource(review));
+  }).sort((a,b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0))
+    .filter(review => {
+      const key = review.text.trim().toLocaleLowerCase('ru').replace(/\s+/g,' ');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
 function addReview(review) {
   const card = document.createElement('article');
   card.className = 'place';
   const rating = document.createElement('p');
   rating.className = 'review-rating';
-  rating.textContent = review.rating + ' из 5';
+  rating.textContent = '★★★★★  5 из 5';
+  if (Number(review.maxRating) === 10) rating.textContent += ' (10/10 в источнике)';
   const name = document.createElement('strong');
-  name.textContent = review.name;
+  name.textContent = review.name || 'Гость';
   const text = document.createElement('p');
   text.className = 'review-text';
-  text.textContent = review.text;
-  card.append(rating, name, text);
+  text.textContent = review.excerpt ? '«' + review.text + '…»' : review.text;
+  const meta = document.createElement('p');
+  meta.className = 'review-source';
+  const stamp = Date.parse(review.createdAt);
+  if (Number.isFinite(stamp)) meta.textContent = new Intl.DateTimeFormat('ru-RU',{dateStyle:'long',timeZone:'UTC'}).format(stamp) + ' · ';
+  const url = safeSource(review);
+  if (url) {
+    const link = document.createElement('a');
+    link.href = url; link.target = '_blank'; link.rel = 'noopener';
+    link.textContent = review.source + (review.excerpt ? ' · фрагмент отзыва' : ' · оригинал');
+    meta.append(link);
+  } else meta.append('Сайт гостиницы');
+  card.append(rating,name,text,meta);
   list.append(card);
 }
-
+function render(reviews) {
+  const selected = selectReviews(reviews);
+  list.replaceChildren();
+  selected.slice(0,Number(list.dataset.limit)||selected.length).forEach(addReview);
+  status.textContent = selected.length ? '' : 'Пока нет доступных отзывов с максимальной оценкой.';
+}
+render(curated);
 try {
-  const response = await fetch(endpoint, { signal: AbortSignal.timeout(5000) });
+  const response = await fetch(endpoint,{signal:AbortSignal.timeout(5000)});
   if (!response.ok) throw new Error('Reviews unavailable');
   const data = await response.json();
   if (!Array.isArray(data.reviews)) throw new Error('Unexpected response');
-  const reviews = [...data.reviews].sort((a, b) => Number(b.rating) - Number(a.rating));
-  const positive = reviews.filter(review => Number(review.rating) >= 4 && Number(review.rating) <= 5);
-  const filters = document.createElement('div');
-  filters.className = 'review-actions';
-  filters.style.marginTop = '0';
-  filters.setAttribute('role', 'group');
-  filters.setAttribute('aria-label', 'Фильтр отзывов');
-  const positiveButton = document.createElement('button');
-  const allButton = document.createElement('button');
-  for (const button of [positiveButton, allButton]) {
-    button.type = 'button';
-    button.setAttribute('aria-controls', 'review-list');
-  }
-  positiveButton.textContent = 'Положительные (4–5 из 5)';
-  allButton.textContent = 'Все отзывы';
-  filters.append(positiveButton, allButton);
-  const filterStatus = document.createElement('p');
-  filterStatus.className = 'review-source';
-  filterStatus.setAttribute('role', 'status');
-  list.before(filters, filterStatus);
-  function renderReviews(showAll) {
-    const visible = showAll ? reviews : positive;
-    positiveButton.className = showAll ? 'btn outline' : 'btn';
-    allButton.className = showAll ? 'btn' : 'btn outline';
-    positiveButton.setAttribute('aria-pressed', String(!showAll));
-    allButton.setAttribute('aria-pressed', String(showAll));
-    list.replaceChildren();
-    visible.forEach(addReview);
-    filterStatus.textContent = !reviews.length
-      ? 'Здесь пока нет отзывов.'
-      : !visible.length
-        ? 'Положительных отзывов пока нет. Выберите «Все отзывы».'
-        : 'Показано ' + visible.length + ' из ' + reviews.length + ' загруженных отзывов.';
-  }
-  positiveButton.addEventListener('click', () => renderReviews(false));
-  allButton.addEventListener('click', () => renderReviews(true));
-  renderReviews(false);
-  status.textContent = '';
-  form.hidden = data.acceptsSubmissions === false;
+  // Server-side partner adapters may supply normalized, attributed externalReviews.
+  const external = Array.isArray(data.externalReviews) ? data.externalReviews.filter(safeSource) : [];
+  render([...external,...data.reviews,...curated]);
+  if (form) form.hidden = data.acceptsSubmissions === false;
 } catch {
-  status.textContent = 'Отзывы доступны на внешних площадках.';
+  // Static hosting still displays checked, dated excerpts.
 }
-
-form.addEventListener('submit', async event => {
+if (form) form.addEventListener('submit', async event => {
   event.preventDefault();
   const button = form.querySelector('button');
   const fields = new FormData(form);
