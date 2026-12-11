@@ -1,7 +1,7 @@
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];const menu=$('#menu');menu.onclick=()=>{const v=$('#nav').classList.toggle('open');menu.setAttribute('aria-expanded',v)};$$('#nav a').forEach(a=>a.onclick=()=>{$('#nav').classList.remove('open');menu.setAttribute('aria-expanded','false')});const d=$('#request'),a=$('#arrive'),b=$('#depart'),g=$('#guests');const next=nextDate;a.min=hotelDate();a.value=a.min;b.min=next(a.value);b.value=b.min;a.onchange=()=>{if(a.value){b.min=next(a.value);if(!b.value||b.value<b.min)b.value=b.min}};let chosen='';function showRequest(room){chosen=room||'';if(!$('#book').reportValidity()||b.value<=a.value)return;let text=`Заезд: ${a.value}. Выезд: ${b.value}. Гостей: ${g.value}. Тариф: ${$('#rate').value}.`+(chosen?` Категория: ${chosen}.`:'');$('#request-summary').textContent=text;$('#mail').href='mailto:khotel-zf@ranepa.ru?subject='+encodeURIComponent('Запрос на бронирование')+'&body='+encodeURIComponent('Добрый день! Прошу уточнить наличие и стоимость номера.\n'+text+'\nСпасибо!');d.showModal()}$('#book').onsubmit=e=>{e.preventDefault();showRequest('')};$$('[data-room]').forEach(x=>x.onclick=()=>{if(x.dataset.room.includes('Одноместный'))g.value='1';if(x.dataset.room.includes('комфорт')&&g.value==='3')g.value='2';showRequest(x.dataset.room)});$$('[data-promo]').forEach(x=>x.onclick=()=>{$('#rate').value='Промо';$('#booking').scrollIntoView({behavior:'smooth'});$('#arrive').focus({preventScroll:true})});$('.close').onclick=()=>d.close();const chat = $('#chat');
-const chatLaunchers = $('[data-chat]');
+const chatLaunchers = $$('[data-chat]');
 let chatOpener;
 function toggleChat(open) {
   chat.hidden = !open;
