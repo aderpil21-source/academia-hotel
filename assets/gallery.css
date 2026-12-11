@@ -1,0 +1,10 @@
+.gallery-heading { padding-bottom: 24px; }
+.gallery-heading h1 { margin: 0 0 .35em; color: var(--navy, #29345b); font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.08; }
+.gallery-heading .route { margin-top: 24px; }
+.gallery-section { padding-block: clamp(28px, 5vw, 60px); scroll-margin-top: 14rem; }
+.gallery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 2vw, 26px); }
+.gallery-photo { display: grid; place-items: center; min-width: 0; border-radius: 14px; background: #f4f4f6; }
+.gallery-photo img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; border-radius: 14px; }
+.gallery-photo:focus-visible { outline: 3px solid #ca0f3e; outline-offset: 4px; }
+@media (max-width: 730px) { .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .gallery-grid { grid-template-columns: minmax(0, 1fr); } .gallery-section { scroll-margin-top: 7rem; } }

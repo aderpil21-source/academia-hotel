@@ -53,8 +53,11 @@ jobs:
           cp ./*.html site/
           cp -r assets/. site/assets/
           cp site-ru/assets/published-reviews.json site/assets/
-          for page in index about rooms booking single-room double-room comfort-room services offers guests news contacts feedback feedback-qr; do
+          for page in index about rooms booking single-room double-room comfort-room services offers guests news contacts gallery feedback feedback-qr; do
             test -s "site/${page}.html" || { echo "Missing page: ${page}.html"; exit 1; }
+          done
+          for number in $(seq -w 1 44); do
+            test -s "site/assets/gallery/${number}.webp" || { echo "Missing gallery photo: ${number}.webp"; exit 1; }
           done
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -74,11 +77,13 @@ jobs:
         env:
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
-          for page in index about rooms booking single-room double-room comfort-room services offers guests news contacts feedback feedback-qr; do
+          for page in index about rooms booking single-room double-room comfort-room services offers guests news contacts gallery feedback feedback-qr; do
             url="${PAGES_URL%/}/${page}.html?verify=${GITHUB_RUN_ID}"
             curl --fail --silent --show-error --location --retry 5 --retry-delay 3 --retry-all-errors \
               --max-time 15 --output /dev/null "$url"
           done
+          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 --retry-all-errors \
+            --max-time 15 --output /dev/null "${PAGES_URL%/}/assets/gallery/44.webp?verify=${GITHUB_RUN_ID}"
       - name: Verify live public reviews integration
         env:
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}
