@@ -25,7 +25,7 @@ const next=nextDate;a.min=hotelDate();a.value=a.min;b.min=next(a.value);b.value=
   }
   if (query.get('rate') === 'promo') $('#rate').value = 'Промо';
 } else {
-  $('[data-room]').forEach(button => {
+  $$('[data-room]').forEach(button => {
     const kind = Object.keys(roomNames).find(key => roomNames[key] === button.dataset.room);
     if (!kind) return;
     button.addEventListener('click', () => {
