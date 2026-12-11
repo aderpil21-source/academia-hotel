@@ -1,3 +1,4 @@
+import {listPublishedImports} from './review-import.mjs';
 import {handleAdmin} from './admin.mjs';
 import { normalizeReview } from '../reviews/validation.mjs';
 
@@ -67,7 +68,13 @@ export default {
         const { results } = await env.REVIEWS_DB.prepare(
           "SELECT name, rating, body AS text, created_at AS createdAt FROM reviews WHERE status = 'approved' ORDER BY rating DESC, created_at DESC, id DESC LIMIT 51 OFFSET ?"
         ).bind(offset).all();
-        return response(200, { reviews: results.slice(0,50), nextOffset: results.length > 50 ? offset + 50 : null, acceptsSubmissions: env.REVIEWS_ENABLE_SUBMISSIONS === 'true' }, origin);
+        // Separate external import table; never expose private rows.
+        let imports={reviews:[],hasNext:false};
+        try{imports=await listPublishedImports(env.REVIEWS_DB,offset);}catch(error){
+          // Backward compatibility only before the migration is applied.
+          if(!/no such table.*imported_reviews/i.test(String(error.message)))throw error;
+        }
+        return response(200, { reviews: results.slice(0,50), externalReviews:imports.reviews, nextOffset: results.length > 50 || imports.hasNext ? offset + 50 : null, acceptsSubmissions: env.REVIEWS_ENABLE_SUBMISSIONS === 'true' }, origin);
       }
       if (request.method !== 'POST') return response(405, { error: 'method_not_allowed' }, origin, { Allow: 'GET, POST, OPTIONS' });
       if (!origin) return response(403, { error: 'origin' });

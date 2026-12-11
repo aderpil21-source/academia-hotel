@@ -1,3 +1,6 @@
+import {prepareImport,saveImport,MAX_IMPORT_BYTES} from './review-import.mjs';
+import {importUI} from './import-ui.mjs';
+import {importParserSource} from './import-parser-source.mjs';
 import {adminHTML,adminJS,adminCSS} from './admin-ui.mjs';
 
 const secretOk=s=>typeof s==='string'&&s.length>=32&&s.length<=256;
@@ -31,6 +34,7 @@ export async function handleAdmin(request,env){
     return asset(adminHTML,'text/html');
   }
   if(path==='/admin/app.js'&&request.method==='GET')return asset(adminJS,'text/javascript');
+  if(path==='/admin/import.js'&&request.method==='GET')return asset(importParserSource+'\n'+importUI,'text/javascript');
   if(path==='/admin/app.css'&&request.method==='GET')return asset(adminCSS,'text/css');
   if(!path.startsWith('/admin/api/'))return json(404,{error:'not_found'});
   if(!secretOk(env.ADMIN_MODERATOR_TOKEN)&&!secretOk(env.ADMIN_VIEWER_TOKEN))return json(503,{error:'admin_not_configured'});
@@ -61,6 +65,21 @@ export async function handleAdmin(request,env){
       if(!res.ok)return json(502,{error:'snapshot_unavailable'});
       const s=await res.json();
       return json(200,{ratings:s.ratings??[],coverage:s.sourceStatus??{},importedCount:Array.isArray(s.reviews)?s.reviews.length:0});
+    }
+    if(path==='/admin/api/import'&&request.method==='POST'){
+      if(role!=='moderator')return json(403,{error:'insufficient_role'});
+      if(origin!==url.origin)return json(403,{error:'origin'});
+      if(request.headers.get('Content-Type')?.split(';')[0].trim()!=='application/json')return json(415,{error:'content_type'});
+      const reader=request.body?.getReader();
+      if(!reader)return json(400,{error:'invalid_body'});
+      const chunks=[];let size=0;
+      try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>MAX_IMPORT_BYTES){await reader.cancel();return json(413,{error:'size'});}chunks.push(value);}}finally{reader.releaseLock();}
+      let data;try{data=JSON.parse(await new Blob(chunks).text());}catch{return json(400,{error:'invalid_json'});}
+      if(!data||!['preview','private','publish'].includes(data.mode)||!Array.isArray(data.rows)||!data.rows.length||data.rows.length>50)return json(422,{error:'invalid_batch'});
+      if(data.mode!=='preview'&&data.confirmed!==true)return json(422,{error:'confirmation_required'});
+      if(data.mode==='publish'&&data.publishAuthorized!==true)return json(422,{error:'publication_rights_required'});
+      const result=data.mode==='preview'?await prepareImport(env.REVIEWS_DB,data.rows):await saveImport(env.REVIEWS_DB,data.rows,data.mode==='publish');
+      return json(result.errors.length?422:200,{valid:result.valid.length,duplicates:result.duplicates,errors:result.errors,inserted:result.inserted??0});
     }
     if(path==='/admin/api/moderate'&&request.method==='POST'){
       if(role!=='moderator')return json(403,{error:'insufficient_role'});
