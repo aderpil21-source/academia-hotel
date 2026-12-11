@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFile} from 'node:fs/promises';
+import worker from '../cloudflare/reviews-worker.mjs';
+
+test('admin is fail closed, separates roles, publishes low ratings and audits decisions',async t=>{
+  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+  for(const name of ['0001_reviews.sql','0002_admin_audit.sql'])db.exec(await readFile(new URL('../cloudflare/migrations/'+name,import.meta.url),'utf8'));
+  db.exec("INSERT INTO reviews(id,name,rating,body,created_at,fingerprint) VALUES ('low','Guest',1,'Private pending review','2026-01-01','f1'),('spam','Guest',5,'Spam','2026-01-02','f2')");
+  const env={REVIEWS_DB:{prepare:sql=>({all:async()=>({results:db.prepare(sql).all()}),bind:(...args)=>({all:async()=>({results:db.prepare(sql).all(...args)}),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})})})},REVIEW_RATE:{limit:async()=>({success:true})}};
+  const base='https://worker.example';
+  const send=(path,token,body,origin=base)=>worker.fetch(new Request(base+path,{method:body?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json',Origin:origin}:{})},...(body?{body:JSON.stringify(body)}:{})}),env);
+  assert.equal((await send('/admin/api/reviews')).status,503);
+  assert.equal((await send('/admin')).status,200);
+  assert.doesNotMatch(await (await send('/admin')).text(),/Private pending review/);
+  env.ADMIN_MODERATOR_TOKEN='m'.repeat(48);env.ADMIN_VIEWER_TOKEN='v'.repeat(48);
+  const mod=env.ADMIN_MODERATOR_TOKEN,view=env.ADMIN_VIEWER_TOKEN;
+  assert.equal((await send('/admin/api/reviews')).status,401);
+  assert.equal((await send('/admin/api/reviews','wrong')).status,401);
+  assert.equal((await (await send('/admin/api/reviews',view)).json()).reviews.length,2);
+  assert.equal((await send('/admin/api/moderate',view,{id:'low',action:'approve'})).status,403);
+  assert.equal((await send('/admin/api/moderate',mod,{id:'low',action:'approve'},'https://evil.example')).status,403);
+  assert.equal((await send('/admin/api/moderate',mod,{id:'low',action:'reject',reason:'low_rating'})).status,422);
+  assert.equal((await send('/admin/api/moderate',mod,{id:'low',action:'approve'})).status,200);
+  assert.equal((await send('/admin/api/moderate',mod,{id:'low',action:'approve'})).status,409);
+  assert.equal((await send('/admin/api/moderate',mod,{id:'spam',action:'reject',reason:'spam'})).status,200);
+  const audit=(await (await send('/admin/api/audit',view)).json()).events;
+  assert.equal(audit.length,2);
+  assert.equal(audit[0].reason,'spam');
+  assert.equal(audit[1].new_status,'approved');
+  assert.equal((await (await send('/api/v1/reviews')).json()).reviews[0].rating,1);
+});
