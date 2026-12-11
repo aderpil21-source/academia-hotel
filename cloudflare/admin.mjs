@@ -1,3 +1,5 @@
+import {listAlerts,markAlertRead} from './review-alerts.mjs';
+import {alertsUISource} from './alerts-ui.mjs';
 import {generateReply} from './reply-ai.mjs';
 import {replyCoreSource,assistantUISource} from './reply-ui-source.mjs';
 import {loadAnalytics} from './reputation-analytics.mjs';
@@ -41,6 +43,7 @@ export async function handleAdmin(request,env){
   if(path==='/admin/import.js'&&request.method==='GET')return asset(importParserSource+'\n'+importUI,'text/javascript');
   if(path==='/admin/analytics.js'&&request.method==='GET')return asset(analyticsUISource,'text/javascript');
   if(path==='/admin/assistant.js'&&request.method==='GET')return asset(replyCoreSource+'\n'+assistantUISource,'text/javascript');
+  if(path==='/admin/alerts.js'&&request.method==='GET')return asset(alertsUISource,'text/javascript');
   if(path==='/admin/app.css'&&request.method==='GET')return asset(adminCSS,'text/css');
   if(!path.startsWith('/admin/api/'))return json(404,{error:'not_found'});
   if(!secretOk(env.ADMIN_MODERATOR_TOKEN)&&!secretOk(env.ADMIN_VIEWER_TOKEN))return json(503,{error:'admin_not_configured'});
@@ -64,6 +67,21 @@ export async function handleAdmin(request,env){
     if(path==='/admin/api/audit'&&request.method==='GET'){
       const {results}=await env.REVIEWS_DB.prepare('SELECT review_id,old_status,new_status,reason,actor,occurred_at FROM admin_review_audit ORDER BY id DESC LIMIT 100').all();
       return json(200,{events:results});
+    }
+    if(path==='/admin/api/alerts'&&request.method==='GET'){
+      const filter=url.searchParams.get('filter')||'unread',offset=Number(url.searchParams.get('offset')??0);
+      if(!['unread','all'].includes(filter)||!Number.isSafeInteger(offset)||offset<0)return json(400,{error:'invalid_filter'});
+      return json(200,await listAlerts(env.REVIEWS_DB,filter==='unread',offset));
+    }
+    if(path==='/admin/api/alerts/read'&&request.method==='POST'){
+      if(role!=='moderator'||origin!==url.origin)return json(403,{error:'forbidden'});
+      if(request.headers.get('Content-Type')?.split(';')[0].trim()!=='application/json')return json(415,{error:'content_type'});
+      const reader=request.body?.getReader();if(!reader)return json(400,{error:'invalid_body'});
+      const chunks=[];let size=0;
+      try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>1024){await reader.cancel();return json(413,{error:'size'});}chunks.push(value);}}finally{reader.releaseLock();}
+      let data;try{data=JSON.parse(await new Blob(chunks).text());}catch{return json(400,{error:'invalid_json'});}
+      if(typeof data?.id!=='string'||!data.id||data.id.length>150)return json(422,{error:'invalid_id'});
+      return json(200,{changed:await markAlertRead(env.REVIEWS_DB,data.id)});
     }
     if(path==='/admin/api/analytics'&&request.method==='GET')return json(200,await loadAnalytics(env.REVIEWS_DB));
     if(path==='/admin/api/sources'&&request.method==='GET'){

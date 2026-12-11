@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFile} from 'node:fs/promises';
+import {collectSnapshotAlerts,listAlerts,markAlertRead} from '../cloudflare/review-alerts.mjs';
+const r=(o={})=>({id:'source-1',source:'TopHotels',url:'https://tophotels.ru/review/1',name:'Guest',rating:2,maxRating:5,text:'Low score',createdAt:'2026-01-01',...o});
+test('alert triggers are atomic, private imports excluded, historical baseline archived, repeat scans suppressed',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ for(const file of ['0001_reviews.sql','0003_review_import.sql','0006_review_alerts.sql'])db.exec(await readFile(new URL('../cloudflare/migrations/'+file,import.meta.url),'utf8'));
+ const bind=(sql,args)=>({first:async()=>db.prepare(sql).get(...args),all:async()=>({results:db.prepare(sql).all(...args)}),run:async()=>({meta:db.prepare(sql).run(...args)}),execute:()=>({meta:db.prepare(sql).run(...args)})});
+ const api={prepare:sql=>({...bind(sql,[]),bind:(...args)=>bind(sql,args)}),batch:async statements=>{db.exec('BEGIN');try{const result=statements.map(s=>s.execute());db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}};
+ db.exec("INSERT INTO reviews(id,name,rating,body,created_at,fingerprint) VALUES ('low','Guest',1,'Private text','2026-01-01','f1'),('four','Guest',4,'Text','2026-01-01','f2')");
+ db.exec("INSERT INTO imported_reviews(id,fingerprint,source,url,name,rating,max_rating,created_at,body,summary,rating_only,status,batch_id) VALUES('imp','fp','TopHotels','https://tophotels.ru/review/1','Guest',2,5,'2026-01-01','Text',0,0,'private','b')");
+ assert.equal((await listAlerts(api)).unread,1);
+ db.exec("UPDATE imported_reviews SET status='approved' WHERE id='imp'");
+ assert.equal((await listAlerts(api)).unread,2);
+ assert.equal((await collectSnapshotAlerts(api,{reviews:[r()]})).baseline,true);
+ assert.equal((await listAlerts(api)).unread,2);
+ const second=await collectSnapshotAlerts(api,{reviews:[r({text:'Edited text'}),r({id:'source-2',rating:3,text:'Another review'}),r({id:'four',rating:4})]});
+ assert.equal(second.inserted,1);
+ const alerts=await listAlerts(api);assert.equal(alerts.unread,3);
+ assert.equal((await collectSnapshotAlerts(api,{reviews:[r({id:'source-2',rating:3,text:'Another review'})]})).inserted,0);
+ assert.equal(await markAlertRead(api,alerts.alerts[0].id),true);
+ assert.equal(await markAlertRead(api,alerts.alerts[0].id),false);
+ assert.equal((await listAlerts(api)).unread,2);
+ assert.ok(!JSON.stringify(alerts).includes('Private text'));
+ await assert.rejects(collectSnapshotAlerts(api,{reviews:[r({rating:99})]}));
+});

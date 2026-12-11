@@ -19,3 +19,6 @@ migrations_dir = "cloudflare/migrations"
 name = "REVIEW_RATE"
 namespace_id = "124039"
 simple = { limit = 3, period = 60 }
+
+[triggers]
+crons = ["0 9 * * *", "30 9 * * *"] # 12:00 MSK and a second check after the Pages publication window
