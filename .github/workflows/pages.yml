@@ -41,3 +41,12 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify public section URLs
+        env:
+          PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for page in index about rooms booking single-room double-room comfort-room services offers guests news contacts; do
+            url="${PAGES_URL%/}/${page}.html?verify=${GITHUB_RUN_ID}"
+            curl --fail --silent --show-error --location --retry 5 --retry-delay 3 --retry-all-errors \
+              --max-time 15 --output /dev/null "$url"
+          done
