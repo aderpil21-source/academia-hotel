@@ -67,7 +67,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
       - name: Verify public section URLs
         env:
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}
