@@ -23,6 +23,9 @@ jobs:
           TL_CLIENT_ID: ${{ secrets.TL_CLIENT_ID }}
           TL_CLIENT_SECRET: ${{ secrets.TL_CLIENT_SECRET }}
           TL_PROPERTY_ID: ${{ vars.TL_PROPERTY_ID }}
+          YANDEX_TRAVEL_OAUTH: ${{ secrets.YANDEX_TRAVEL_OAUTH }}
+          YANDEX_TRAVEL_HOTEL_ID: ${{ vars.YANDEX_TRAVEL_HOTEL_ID }}
+          YANDEX_TRAVEL_PUBLISH_AUTHORIZED: ${{ vars.YANDEX_TRAVEL_PUBLISH_AUTHORIZED }}
           REVIEW_FEED_URL: ${{ secrets.REVIEW_FEED_URL }}
           REVIEW_FEED_TOKEN: ${{ secrets.REVIEW_FEED_TOKEN }}
         run: |
