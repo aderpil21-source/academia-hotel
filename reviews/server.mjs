@@ -12,7 +12,12 @@ function send(res, status, data, headers = {}) {
 const server = createServer({requestTimeout: 10_000, headersTimeout: 5000}, async (req, res) => {
   if (req.url?.split('?')[0] !== '/api/v1/reviews') return send(res, 404, {error: 'not_found'});
   try {
-    if (req.method === 'GET') return send(res, 200, {reviews: store.list()});
+    if (req.method === 'GET') {
+      const offset = Number(new URL(req.url,'http://localhost').searchParams.get('offset') ?? 0);
+      if (!Number.isSafeInteger(offset) || offset < 0) return send(res,400,{error:'invalid_offset'});
+      const rows = store.list(offset);
+      return send(res,200,{reviews:rows.slice(0,50),nextOffset:rows.length > 50 ? offset+50 : null});
+    }
     if (req.method !== 'POST') return send(res, 405, {error: 'method_not_allowed'}, {Allow: 'GET, POST'});
     if (req.headers['sec-fetch-site'] === 'cross-site') return send(res, 403, {error: 'origin'});
     if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') return send(res, 415, {error: 'content_type'});

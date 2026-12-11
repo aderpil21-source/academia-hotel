@@ -60,10 +60,12 @@ export default {
 
     try {
       if (request.method === 'GET') {
+        const offset = Number(url.searchParams.get('offset') ?? 0);
+        if (!Number.isSafeInteger(offset) || offset < 0) return response(400,{error:'invalid_offset'},origin);
         const { results } = await env.REVIEWS_DB.prepare(
-          "SELECT name, rating, body AS text, created_at AS createdAt FROM reviews WHERE status = 'approved' ORDER BY rating DESC, created_at DESC, id DESC LIMIT 50"
-        ).all();
-        return response(200, { reviews: results, acceptsSubmissions: env.REVIEWS_ENABLE_SUBMISSIONS === 'true' }, origin);
+          "SELECT name, rating, body AS text, created_at AS createdAt FROM reviews WHERE status = 'approved' ORDER BY rating DESC, created_at DESC, id DESC LIMIT 51 OFFSET ?"
+        ).bind(offset).all();
+        return response(200, { reviews: results.slice(0,50), nextOffset: results.length > 50 ? offset + 50 : null, acceptsSubmissions: env.REVIEWS_ENABLE_SUBMISSIONS === 'true' }, origin);
       }
       if (request.method !== 'POST') return response(405, { error: 'method_not_allowed' }, origin, { Allow: 'GET, POST, OPTIONS' });
       if (!origin) return response(403, { error: 'origin' });

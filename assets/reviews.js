@@ -2,6 +2,11 @@ const endpoint = new URL('api/v1/reviews', document.baseURI);
 const form = document.querySelector('#review-form');
 const list = document.querySelector('#review-list');
 const status = document.querySelector('#review-status');
+const more = document.querySelector('#review-more');
+const count = document.querySelector('#review-count');
+const pageSize = 10;
+let selected = [], displayed = 0, visibleLimit = pageSize;
+let incomplete = false;
 
 // Dated excerpts checked against the public source; not a live synchronization.
 const curated = [
@@ -64,7 +69,7 @@ function selectReviews(reviews) {
       (!review.source || safeSource(review));
   }).sort((a,b) => (Number(b.rating)/Number(b.maxRating ?? 5)) - (Number(a.rating)/Number(a.maxRating ?? 5)) || (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0))
     .filter(review => {
-      const key = review.text.trim().toLocaleLowerCase('ru').replace(/\s+/g,' ');
+      const key = review.id ? (review.source || 'site') + '|' + review.id : [review.name, review.createdAt, review.rating, review.maxRating ?? 5, review.text.trim().toLocaleLowerCase('ru').replace(/\s+/g,' ')].join('|');
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -96,17 +101,26 @@ function addReview(review) {
   if (url) {
     const link = document.createElement('a');
     link.href = url; link.target = '_blank'; link.rel = 'noopener';
-    link.textContent = review.source + (review.excerpt ? ' · Читать полностью ↗' : ' ↗');
+    link.textContent = review.source + (review.excerpt ? ' · цитата' : '');
     meta.append(link);
   } else meta.append('Сайт гостиницы');
   card.append(rating,name,text,meta);
   list.append(card);
 }
+function appendPage() {
+  const end = Math.min(visibleLimit, selected.length);
+  selected.slice(displayed, end).forEach(addReview);
+  displayed = end;
+  more.hidden = displayed >= selected.length;
+  count.textContent = selected.length ? 'Показано ' + displayed + ' из ' + selected.length : '';
+}
+more.addEventListener('click', () => { visibleLimit += pageSize; appendPage(); });
 function render(reviews) {
-  const selected = selectReviews(reviews);
+  selected = selectReviews(reviews);
   list.replaceChildren();
-  selected.slice(0,Number(list.dataset.limit)||selected.length).forEach(addReview);
-  status.textContent = selected.length ? '' : 'Пока нет доступных отзывов.';
+  displayed = 0;
+  appendPage();
+  status.textContent = selected.length ? (incomplete ? 'Не все отзывы удалось загрузить.' : '') : 'Пока нет доступных отзывов.';
 }
 function showIndex(ratings) {
   const valid = Array.isArray(ratings) ? ratings.filter(r => safeSource(r) && Number.isFinite(r.rating) && [5,10].includes(r.maxRating) && r.rating > 0 && r.rating <= r.maxRating) : [];
@@ -138,15 +152,25 @@ try {
   showIndex(snapshot.ratings);
   render([...imported,...curated]);
 } catch { /* Keep locally available reviews. */ }
+const own = [], external = [];
 try {
-  const response = await fetch(endpoint,{signal:AbortSignal.timeout(5000)});
-  if (!response.ok) throw new Error('Reviews unavailable');
-  const data = await response.json();
-  if (!Array.isArray(data.reviews)) throw new Error('Unexpected response');
-  const external = Array.isArray(data.externalReviews) ? data.externalReviews.filter(safeSource) : [];
-  render([...external,...imported,...data.reviews,...curated]);
-  if (form) form.hidden = data.acceptsSubmissions === false;
-} catch { /* Static hosting still displays checked excerpts. */ }
+  let offset = 0;
+  for (;;) {
+    const url = new URL(endpoint);
+    url.searchParams.set('offset',String(offset));
+    const response = await fetch(url,{signal:AbortSignal.timeout(5000)});
+    if (!response.ok) throw new Error('Reviews unavailable');
+    const data = await response.json();
+    if (!Array.isArray(data.reviews)) throw new Error('Unexpected response');
+    own.push(...data.reviews);
+    if (Array.isArray(data.externalReviews)) external.push(...data.externalReviews.filter(safeSource));
+    if (form) form.hidden = data.acceptsSubmissions === false;
+    if (data.nextOffset == null) break;
+    if (!Number.isSafeInteger(data.nextOffset) || data.nextOffset <= offset) throw Error('Invalid review pagination');
+    offset = data.nextOffset;
+  }
+} catch { incomplete = own.length > 0; }
+render([...external,...imported,...own,...curated]);
 if (form) form.addEventListener('submit', async event => {
   event.preventDefault();
   const button = form.querySelector('button');

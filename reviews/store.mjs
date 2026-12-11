@@ -10,7 +10,7 @@ export function openReviews(filename) {
   db.exec('PRAGMA journal_mode = ' + journal);
   migrateReviews(db);
   const insert = db.prepare('INSERT INTO reviews (id, name, rating, body, created_at, fingerprint) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(fingerprint) DO NOTHING');
-  const list = db.prepare("SELECT name, rating, body AS text, created_at AS createdAt FROM reviews WHERE status = 'approved' ORDER BY rating DESC, created_at DESC, id DESC LIMIT 50");
+  const list = db.prepare("SELECT name, rating, body AS text, created_at AS createdAt FROM reviews WHERE status = 'approved' ORDER BY rating DESC, created_at DESC, id DESC LIMIT 51 OFFSET ?");
   const pending = db.prepare("SELECT id, name, rating, body AS text, created_at AS createdAt FROM reviews WHERE status = 'pending' ORDER BY created_at LIMIT 100");
   const moderate = db.prepare("UPDATE reviews SET status = ? WHERE id = ? AND status = 'pending'");
   const audit = db.prepare('INSERT INTO review_moderation_events (review_id, event, actor, occurred_at) VALUES (?, ?, ?, ?)');
@@ -19,7 +19,7 @@ export function openReviews(filename) {
       const fingerprint = createHash('sha256').update(JSON.stringify([review.name, review.rating, review.text])).digest('hex');
       insert.run(randomUUID(), review.name, review.rating, review.text, new Date().toISOString(), fingerprint);
     },
-    list: () => list.all(),
+    list: (offset = 0) => list.all(offset),
     pending: () => pending.all(),
     moderate(id, status, actor = 'server-operator') {
       db.exec('BEGIN IMMEDIATE');
