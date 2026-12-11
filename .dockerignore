@@ -1,7 +1,12 @@
 **
 !Dockerfile
+!Dockerfile.staging
 !*.html
 !assets/
 !assets/**
+!reviews/
+!reviews/**
 !deploy/
 !deploy/nginx.conf
+!deploy/staging-nginx.conf
+!deploy/start-staging.mjs

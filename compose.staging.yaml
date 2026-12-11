@@ -1,0 +1,19 @@
+services:
+  staging:
+    build:
+      context: .
+      dockerfile: Dockerfile.staging
+    ports:
+      - "127.0.0.1:8081:8080"
+    environment:
+      STAGING_HTPASSWD: ${STAGING_HTPASSWD:?Set a bcrypt password entry for staging}
+    volumes:
+      - staging-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 10s
+volumes:
+  staging-data:

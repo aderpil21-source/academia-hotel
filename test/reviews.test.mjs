@@ -62,3 +62,38 @@ test('HTTP API keeps new reviews private until approved', async t => {
   }
   assert.equal((await (await fetch(url)).json()).reviews[0].rating, 4);
 });
+
+test('legacy records survive migration and verified backup restore', async t => {
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { DatabaseSync } = await import('node:sqlite');
+  const { copyVerifiedDatabase } = await import('../reviews/backup.mjs');
+  const dir = await mkdtemp(join(tmpdir(), 'hotel-bkp-'));
+  t.after(() => rm(dir, {recursive: true, force: true}));
+  const source = join(dir, 'live.sqlite');
+  const snapshot = join(dir, 'snapshot.sqlite');
+  const restored = join(dir, 'restored.sqlite');
+  const existing = new DatabaseSync(source);
+  existing.exec(`CREATE TABLE reviews (id TEXT PRIMARY KEY, name TEXT NOT NULL,
+    rating INTEGER NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending', fingerprint TEXT NOT NULL UNIQUE);
+    INSERT INTO reviews VALUES ('legacy','Гость',5,'Ранее сохранённый отзыв.',
+      '2026-12-10T10:00:00.000Z','pending','fingerprint');`);
+  existing.close();
+  const migrated = openReviews(source);
+  assert.ok(migrated.moderate('legacy', 'approved', 'staff-test'));
+  assert.equal(migrated.list()[0].name, 'Гость');
+  const proof = await copyVerifiedDatabase(source, snapshot);
+  assert.deepEqual(proof, {schemaVersion: 2, reviews: 1, moderationEvents: 1});
+  await assert.rejects(copyVerifiedDatabase(source, snapshot), {code: 'EEXIST'});
+  assert.deepEqual(await copyVerifiedDatabase(snapshot, restored), proof);
+  migrated.close();
+  const replica = openReviews(restored);
+  try {
+    assert.equal(replica.list()[0].rating, 5);
+    assert.equal(replica.moderate('legacy', 'rejected'), false);
+  } finally {
+    replica.close();
+  }
+});

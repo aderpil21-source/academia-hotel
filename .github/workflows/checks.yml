@@ -2,7 +2,7 @@ name: Site checks
 on:
   pull_request:
   push:
-    branches: [main, production-foundation, approved-layout-pages]
+    branches: [main, production-foundation, approved-layout-pages, private-launch-preparation]
 permissions:
   contents: read
 jobs:
@@ -59,3 +59,11 @@ jobs:
         run: docker compose logs --no-color
       - if: always()
         run: docker compose down
+  private-staging:
+    if: github.event_name == 'pull_request' || github.ref_name == 'private-launch-preparation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify password-protected staging
+        run: bash scripts/staging-smoke.sh
