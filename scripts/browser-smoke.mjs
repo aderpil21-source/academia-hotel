@@ -79,11 +79,19 @@ function exerciseGuestJourney() {
   check(window.innerWidth === 390, 'Unexpected mobile viewport');
   check(document.documentElement.scrollWidth <= window.innerWidth, 'Horizontal overflow on mobile');
 
+  check(find('.skip-link').getAttribute('href') === '#home', 'Skip link is missing');
+  find('.skip-link').click();
+  check(document.activeElement === find('#home'), 'Skip link did not focus the main content');
   const menu = find('#menu');
   menu.click();
   check(menu.getAttribute('aria-expanded') === 'true', 'Menu did not open');
   find('#nav a[href="#rooms"]').click();
   check(menu.getAttribute('aria-expanded') === 'false', 'Menu did not close after navigation');
+
+  menu.click();
+  find('#nav a').focus();
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  check(document.activeElement === menu, 'Escape did not restore menu focus');
 
   const arrival = find('#arrive');
   const departure = find('#depart');
@@ -107,7 +115,8 @@ function exerciseGuestJourney() {
   check(document.activeElement === find('#chat-input'), 'Chat input did not receive focus');
   find('.quick button').click();
   check(find('#messages').lastElementChild.textContent.includes('одноместный'), 'Concierge did not answer about rooms');
-  find('#chatclose').click();
+  find('#chat-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  check(document.activeElement === launcher, 'Escape did not restore chat focus');
   check(find('#chat').hidden && launcher.getAttribute('aria-expanded') === 'false', 'Concierge did not close');
   return 'Mobile menu, booking request and concierge passed';
 }
