@@ -129,17 +129,6 @@ function showIndex(ratings) {
   const average = unique.reduce((sum,r) => sum + r.rating / r.maxRating * 10,0) / unique.length;
   document.querySelector('#hospitality-value').textContent = average.toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
   document.querySelector('#hospitality-caption').textContent = 'Средняя оценка · ' + unique.length + ' источника';
-  const details = document.querySelector('#hospitality-sources');
-  details.replaceChildren();
-  for (const r of unique) {
-    const line = document.createElement('p');
-    const link = document.createElement('a');
-    link.href = safeSource(r); link.target = '_blank'; link.rel = 'noopener';
-    link.textContent = r.source + ': ' + r.rating.toLocaleString('ru-RU') + '/' + r.maxRating;
-    line.append(link);
-    if (r.observedAt) line.append(' · данные на ' + r.observedAt);
-    details.append(line);
-  }
   document.querySelector('#hospitality-index').hidden = false;
 }
 render(curated);
