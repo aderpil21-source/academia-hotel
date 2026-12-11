@@ -1,3 +1,4 @@
+import {describeIndex} from './hospitality-history.mjs';
 import {safeSource, trustedImported, selectReviews, calculateIndex} from './review-catalog.mjs';
 const endpoint = new URL('api/v1/reviews', document.baseURI);
 const form = document.querySelector('#review-form');
@@ -101,13 +102,15 @@ function render(reviews) {
   appendPage();
   status.textContent = selected.length ? (incomplete ? 'Не все отзывы удалось загрузить.' : '') : 'Пока нет доступных отзывов.';
 }
-function showIndex(ratings) {
-  const index = calculateIndex(ratings);
-  if (!index) return;
-  const average = index.value;
-  document.querySelector('#hospitality-value').textContent = average.toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
-  document.querySelector('#hospitality-caption').textContent = 'Средняя оценка · ' + index.sourceCount + ' источника';
-  document.querySelector('#hospitality-index').hidden = false;
+function showIndex(snapshot) {
+  const index=describeIndex(snapshot);
+  if(!index)return;
+  document.querySelector('#hospitality-value').textContent=index.value.toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
+  document.querySelector('#hospitality-caption').textContent=index.sourceCount===null?'Средняя оценка подключённых площадок':'Средняя оценка · '+index.sourceCount+' источника';
+  const date=document.querySelector('#hospitality-freshness');
+  if(date)date.textContent=(index.oldest&&index.newest?(index.oldest===index.newest?'Данные от '+index.oldest:'Данные за '+index.oldest+' — '+index.newest):'Дата части оценок не подтверждена')+(index.attention?' · требуется актуализация':'');
+  if(index.method==='provider')document.querySelector('.hospitality-method p').textContent='Индекс отражает среднюю оценку по данным подключённых площадок, приведённую к единой десятибалльной шкале.';
+  document.querySelector('#hospitality-index').hidden=false;
 }
 render(curated);
 let imported = [], fallback = curated;
@@ -116,15 +119,8 @@ try {
   if (!res.ok) throw Error('snapshot unavailable');
   const snapshot = await res.json();
   imported = Array.isArray(snapshot.reviews) ? snapshot.reviews.filter(trustedImported) : [];
-  if (snapshot.provider === 'travelline' && snapshot.stats && Number.isFinite(snapshot.stats.averageRating) && snapshot.stats.averageRating >= 0 && snapshot.stats.averageRating <= 10 && Number.isSafeInteger(snapshot.stats.reviewsCount)) {
-    fallback = [];
-    if (snapshot.stats.reviewsCount > 0) {
-      document.querySelector('#hospitality-value').textContent = snapshot.stats.averageRating.toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
-      document.querySelector('#hospitality-caption').textContent = 'Средняя оценка · ' + snapshot.stats.reviewsCount.toLocaleString('ru-RU') + ' оценок';
-      document.querySelector('.hospitality-method p').textContent = 'Индекс отражает среднюю оценку по данным подключённых площадок, приведённую к единой десятибалльной шкале.';
-      document.querySelector('#hospitality-index').hidden = false;
-    }
-  } else showIndex(snapshot.ratings);
+  if (snapshot.provider === 'travelline') fallback = [];
+  showIndex(snapshot);
   const importedKeys = new Set(imported.map(r => [r.source,String(r.name).toLocaleLowerCase('ru'),String(r.createdAt).slice(0,10)].join('|')));
   fallback = fallback.filter(r => !(r.source === 'TopHotels' && snapshot.sourceStatus?.TopHotels?.coverage === 'all_listed_records_including_rating_only') && !importedKeys.has([r.source,String(r.name).toLocaleLowerCase('ru'),String(r.createdAt).slice(0,10)].join('|')));
   render([...imported,...fallback]);

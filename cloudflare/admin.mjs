@@ -1,3 +1,5 @@
+import {loadHospitality} from './hospitality-admin.mjs';
+import {hospitalityUISource} from './hospitality-ui.mjs';
 import {loadSyncJournal} from './sync-journal.mjs';
 import {syncJournalUISource} from './sync-journal-ui.mjs';
 import {listAlerts,markAlertRead} from './review-alerts.mjs';
@@ -47,6 +49,7 @@ export async function handleAdmin(request,env){
   if(path==='/admin/assistant.js'&&request.method==='GET')return asset(replyCoreSource+'\n'+assistantUISource,'text/javascript');
   if(path==='/admin/alerts.js'&&request.method==='GET')return asset(alertsUISource,'text/javascript');
   if(path==='/admin/sync-journal.js'&&request.method==='GET')return asset(syncJournalUISource,'text/javascript');
+  if(path==='/admin/hospitality.js'&&request.method==='GET')return asset(hospitalityUISource,'text/javascript');
   if(path==='/admin/app.css'&&request.method==='GET')return asset(adminCSS,'text/css');
   if(!path.startsWith('/admin/api/'))return json(404,{error:'not_found'});
   if(!secretOk(env.ADMIN_MODERATOR_TOKEN)&&!secretOk(env.ADMIN_VIEWER_TOKEN))return json(503,{error:'admin_not_configured'});
@@ -87,6 +90,7 @@ export async function handleAdmin(request,env){
       return json(200,{changed:await markAlertRead(env.REVIEWS_DB,data.id)});
     }
     if(path==='/admin/api/sync-journal'&&request.method==='GET')return json(200,await loadSyncJournal(env.REVIEWS_DB));
+    if(path==='/admin/api/hospitality'&&request.method==='GET')return json(200,await loadHospitality());
     if(path==='/admin/api/analytics'&&request.method==='GET')return json(200,await loadAnalytics(env.REVIEWS_DB));
     if(path==='/admin/api/sources'&&request.method==='GET'){
       // Fetch only the fixed public snapshot, not an operator-supplied URL.

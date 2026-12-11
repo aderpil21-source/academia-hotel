@@ -57,5 +57,5 @@ export async function fetchTravelLine({clientId,clientSecret,propertyId}, fetche
     if(typeof page.nextPageToken!=='string'||!page.nextPageToken||seenTokens.has(page.nextPageToken)) throw Error('Invalid TravelLine pagination');
     pageToken=page.nextPageToken;seenTokens.add(pageToken);
   }
-  return {provider:'travelline',ratings:[],stats:{averageRating:stats.averageRating,reviewsCount:stats.reviewsCount,sourceCount:new Set([...reviews.values()].map(r=>r.source)).size},reviews:[...reviews.values()]};
+  return {provider:'travelline',ratings:[],stats:{averageRating:stats.averageRating,reviewsCount:stats.reviewsCount,observedAt:new Date().toISOString().slice(0,10),sourceCount:new Set([...reviews.values()].map(r=>r.source)).size},reviews:[...reviews.values()]};
 }

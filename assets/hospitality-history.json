@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "points": [
+    {
+      "recordedAt": "2026-12-11",
+      "method": "platform_mean",
+      "value": 8.984,
+      "sourceCount": 5,
+      "sources": [
+        {
+          "source": "101Hotels",
+          "value": 9.3,
+          "observedAt": "2026-12-11",
+          "cached": false
+        },
+        {
+          "source": "2ГИС",
+          "value": 9.6,
+          "observedAt": "2026-12-11",
+          "cached": false
+        },
+        {
+          "source": "Островок",
+          "value": 7.9,
+          "observedAt": "2026-12-11",
+          "cached": true
+        },
+        {
+          "source": "Яндекс Карты",
+          "value": 9,
+          "observedAt": "2026-12-11",
+          "cached": false
+        },
+        {
+          "source": "TopHotels",
+          "value": 9.12,
+          "observedAt": "2026-12-11",
+          "cached": false
+        }
+      ]
+    }
+  ]
+}
