@@ -15,7 +15,7 @@ test('edge review API applies origin, moderation, deduplication and rate checks'
     REVIEW_RATE: { limit: async () => ({ success: true }) },
     REVIEWS_DB: { prepare: sql => ({
       all: async () => ({ results: sqlite.prepare(sql).all() }),
-      bind: (...params) => ({ run: async () => sqlite.prepare(sql).run(...params) }),
+      bind: (...params) => ({ run: async () => sqlite.prepare(sql).run(...params), all: async () => ({results:sqlite.prepare(sql).all(...params)}) }),
     }) },
   };
   const url = 'https://worker.example/api/v1/reviews';
@@ -34,6 +34,15 @@ test('edge review API applies origin, moderation, deduplication and rate checks'
   assert.deepEqual((await (await send()).json()).reviews, []);
   sqlite.exec("UPDATE reviews SET status = 'approved'");
   assert.equal((await (await send()).json()).reviews[0].rating, 5);
+  const insert = sqlite.prepare("INSERT INTO reviews (id,name,rating,body,created_at,fingerprint,status) VALUES (?,?,?,?,?,?,'approved')");
+  for (let i=0;i<55;i++) insert.run('page-'+i,'Гость '+i,1,'Тестовый отзыв '+i,'2026-01-01','page-'+i);
+  const first = await (await send()).json();
+  assert.equal(first.reviews.length,50);
+  assert.equal(first.nextOffset,50);
+  const second = await (await worker.fetch(new Request(url+'?offset=50',{headers:{Origin:origin}}),env)).json();
+  assert.equal(second.reviews.length,6);
+  assert.equal(second.nextOffset,null);
+  assert.equal(second.reviews[0].rating,1);
   env.REVIEW_RATE.limit = async () => ({ success: false });
   assert.equal((await send('POST', payload, headers)).status, 429);
 });
