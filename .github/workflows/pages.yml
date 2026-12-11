@@ -48,9 +48,11 @@ jobs:
       - run: python prepare_photos.py
       - uses: actions/configure-pages@v5
       - run: |
+          node scripts/build-yandex-site.mjs
           mkdir -p site/assets
           cp ./*.html site/
           cp -r assets/. site/assets/
+          cp site-ru/assets/published-reviews.json site/assets/
           for page in index about rooms booking single-room double-room comfort-room services offers guests news contacts feedback feedback-qr; do
             test -s "site/${page}.html" || { echo "Missing page: ${page}.html"; exit 1; }
           done

@@ -8,12 +8,17 @@ for(const page of ['index.html','about.html']){
   try{
    const res=await fetch(url.href+'?reviewcheck='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(10000)});
    const html=await res.text();
-   if(res.ok&&html.includes('reviews.js?v=live-11')&&html.includes("connect-src 'self' https://academia-hotel-reviews.aderpil21.workers.dev")){passed=true;break;}
+   if(res.ok&&html.includes('reviews.js?v=domain-12')&&html.includes("connect-src 'self' https://academia-hotel-reviews.aderpil21.workers.dev")){passed=true;break;}
   }catch{}
   await new Promise(r=>setTimeout(r,3000));
  }
  assert.ok(passed,'Published page does not include live review configuration: '+page);
 }
+const snapshotUrl=new URL('assets/published-reviews.json',base.endsWith('/')?base:base+'/');
+const snapshotResponse=await fetch(snapshotUrl,{cache:'no-store',signal:AbortSignal.timeout(10000)});
+assert.ok(snapshotResponse.ok,'Published review snapshot is missing');
+const snapshot=await snapshotResponse.json();
+assert.ok(Array.isArray(snapshot.own)&&Array.isArray(snapshot.external),'Published review snapshot is invalid');
 const result=await fetchPublishedReviews(LIVE_ENDPOINT,async(url,opts)=>{
  const res=await fetch(url,{...opts,headers:{Origin:SITE_ORIGIN}});
  assert.equal(res.headers.get('Access-Control-Allow-Origin'),SITE_ORIGIN,'Worker CORS mismatch');

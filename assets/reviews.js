@@ -2,7 +2,7 @@ import {describeIndex} from './hospitality-history.mjs';
 import {safeSource, trustedImported, selectReviews, calculateIndex} from './review-catalog.mjs';
 import {reviewEndpoint,fetchPublishedReviews,LIVE_ENDPOINT,fetchStaticReviews} from './live-reviews.mjs';
 const endpoint = reviewEndpoint(document.baseURI);
-const staticMode=document.documentElement.dataset.reviewsMode==='snapshot';
+const staticMode=document.documentElement.dataset.reviewsMode==='snapshot'||['ranepa-hotel.ru','www.ranepa-hotel.ru'].includes(location.hostname);
 const remote = staticMode||endpoint.href === LIVE_ENDPOINT;
 const form = document.querySelector('#review-form');
 const list = document.querySelector('#review-list');
