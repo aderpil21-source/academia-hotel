@@ -19,3 +19,10 @@ test('password length supports 8 through 12 characters',()=>{
  for(const n of [8,9,10,11,12])assert.equal(validShortPassword('Aa1!'+ 'x'.repeat(n-4)),true);
  for(const n of [7,13])assert.equal(validShortPassword('Aa1!'+ 'x'.repeat(n-4)),false);
 });
+
+test('uppercase and symbols are optional; weak and numeric-only passwords rejected',()=>{
+ assert.equal(validShortPassword('m7x9k2z4'),true);
+ assert.equal(validShortPassword('m7x9k2z4p6w8'),true);
+ assert.equal(validShortPassword('password123'),false);
+ assert.equal(validShortPassword('123456789012'),false);
+});
