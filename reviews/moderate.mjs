@@ -8,7 +8,7 @@ if (action !== 'list' && (!['approve', 'reject'].includes(action) || !id)) {
   const store = openReviews(process.env.REVIEWS_DB ?? './reviews.sqlite');
   try {
     if (action === 'list') console.log(JSON.stringify(store.pending(), null, 2));
-    else if (!store.moderate(id, action === 'approve' ? 'approved' : 'rejected')) {
+    else if (!store.moderate(id, action === 'approve' ? 'approved' : 'rejected', process.env.REVIEWS_MODERATOR ?? 'server-operator')) {
       console.error('Pending review not found');
       process.exitCode = 1;
     }
