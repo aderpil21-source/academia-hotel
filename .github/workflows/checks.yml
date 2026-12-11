@@ -1,0 +1,61 @@
+name: Site checks
+on:
+  pull_request:
+  push:
+    branches: [main, production-foundation]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: npm ci --ignore-scripts
+      - run: node --check assets/site.js
+      - run: npm test
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: docker compose up --build --wait --wait-timeout 60
+      - run: node scripts/http-smoke.mjs
+        env:
+          SITE_TEST_ORIGIN: http://127.0.0.1:8080
+      - name: Mobile browser smoke test
+        run: |
+          google-chrome --headless --no-sandbox --disable-dev-shm-usage \
+            --user-data-dir="$(mktemp -d)" --remote-debugging-port=9222 about:blank &
+          chrome_pid=$!
+          trap 'kill "$chrome_pid" 2>/dev/null || true' EXIT
+          node scripts/browser-smoke.mjs
+      - run: node scripts/http-load.mjs
+      - name: Verify automatic container recovery
+        run: bash scripts/container-recovery.sh
+      - name: Save tested image
+        run: docker save academia-hotel:local | gzip > academia-hotel-image.tar.gz
+      - name: Scan container and repository
+        run: |
+          scanner=aquasec/trivy:0.74.0@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969
+          docker volume create academia-trivy-cache
+          docker run --rm -v "$PWD:/scan:ro" -v academia-trivy-cache:/root/.cache/trivy "$scanner" \
+            fs --scanners secret --skip-dirs /scan/.git --skip-files /scan/academia-hotel-image.tar.gz --exit-code 1 /scan
+          docker run --rm -v "$PWD:/scan:ro" -v academia-trivy-cache:/root/.cache/trivy "$scanner" \
+            image --input /scan/academia-hotel-image.tar.gz --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: academia-hotel-image
+          path: academia-hotel-image.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down

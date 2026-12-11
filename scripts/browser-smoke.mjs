@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+
+const debuggerOrigin = 'http://127.0.0.1:9222';
+let page;
+for (let attempt = 0; attempt < 100 && !page; attempt++) {
+  try {
+    const targets = await (await fetch(debuggerOrigin + '/json/list', { signal: AbortSignal.timeout(1000) })).json();
+    page = targets.find(target => target.type === 'page');
+  } catch {
+    // Chromium may still be starting.
+  }
+  if (!page) await new Promise(resolve => setTimeout(resolve, 200));
+}
+assert.ok(page, 'Chromium debugging page did not start');
+
+const socket = new WebSocket(page.webSocketDebuggerUrl);
+const pending = new Map();
+let serial = 0;
+socket.addEventListener('message', event => {
+  const message = JSON.parse(event.data);
+  const finish = pending.get(message.id);
+  if (finish) {
+    pending.delete(message.id);
+    finish(message);
+  }
+});
+await new Promise((resolve, reject) => {
+  socket.addEventListener('open', resolve, { once: true });
+  socket.addEventListener('error', reject, { once: true });
+});
+
+function command(method, params = {}) {
+  const id = ++serial;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error(method + ' timed out'));
+    }, 10000);
+    pending.set(id, message => {
+      clearTimeout(timer);
+      if (message.error) reject(new Error(message.error.message));
+      else resolve(message.result);
+    });
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+}
+
+try {
+  await command('Emulation.setDeviceMetricsOverride', {
+    width: 390, height: 844, deviceScaleFactor: 2, mobile: true,
+  });
+  await command('Page.navigate', { url: 'http://127.0.0.1:8080/' });
+  let ready = false;
+  for (let attempt = 0; attempt < 50 && !ready; attempt++) {
+    const status = await command('Runtime.evaluate', {
+      expression: "document.readyState === 'complete' && Boolean(document.querySelector('#arrive')?.value)",
+      returnByValue: true,
+    });
+    ready = status.result.value;
+    if (!ready) await new Promise(resolve => setTimeout(resolve, 200));
+  }
+  assert.ok(ready, 'Booking JavaScript did not initialize');
+
+  const result = await command('Runtime.evaluate', {
+    expression: '(' + exerciseGuestJourney.toString() + ')()',
+    returnByValue: true,
+  });
+  assert.ok(!result.exceptionDetails, result.exceptionDetails?.exception?.description);
+  console.log(result.result.value);
+  for (const width of [1024, 1280, 1440]) {
+    await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+    const desktop = await command('Runtime.evaluate', {
+      expression: '(' + exerciseDesktopLayout.toString() + ')(' + width + ')',
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    assert.ok(!desktop.exceptionDetails, desktop.exceptionDetails?.exception?.description);
+    console.log(desktop.result.value);
+  }
+} finally {
+  socket.close();
+}
+
+function exerciseGuestJourney() {
+  const find = selector => document.querySelector(selector);
+  function check(condition, message) {
+    if (!condition) throw new Error(message);
+  }
+  check(window.innerWidth === 390, 'Unexpected mobile viewport');
+  check(document.documentElement.scrollWidth <= window.innerWidth, 'Horizontal overflow on mobile');
+
+  check(find('.skip-link').getAttribute('href') === '#home', 'Skip link is missing');
+  find('.skip-link').click();
+  check(document.activeElement === find('#home'), 'Skip link did not focus the main content');
+  const menu = find('#menu');
+  menu.click();
+  check(menu.getAttribute('aria-expanded') === 'true', 'Menu did not open');
+  find('#nav a[href="#rooms"]').click();
+  check(menu.getAttribute('aria-expanded') === 'false', 'Menu did not close after navigation');
+
+  menu.click();
+  find('#nav a').focus();
+  find('#nav a').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  check(document.activeElement === menu, 'Escape did not restore menu focus: ' + document.activeElement.tagName + ' #' + document.activeElement.id + '; expanded=' + menu.getAttribute('aria-expanded'));
+
+  const arrival = find('#arrive');
+  const departure = find('#depart');
+  check(departure.value > arrival.value, 'Default checkout must follow arrival');
+  arrival.value = '2099-12-31';
+  arrival.dispatchEvent(new Event('change'));
+  check(departure.value === '2100-01-01', 'Checkout did not roll into the next year');
+
+  const room = find('[data-room]');
+  room.click();
+  const dialog = find('#request');
+  check(dialog.open, 'Booking dialog did not open');
+  check(find('#request-summary').textContent.includes(room.dataset.room), 'Room type missing in summary');
+  const email = new URL(find('#mail').href);
+  check(email.protocol === 'mailto:' && email.searchParams.get('body').includes(departure.value), 'Email request lost checkout date');
+  find('#request .close').click();
+  check(!dialog.open, 'Booking dialog did not close');
+
+  const launcher = find('.chat-launch');
+  launcher.click();
+  check(document.activeElement === find('#chat-input'), 'Chat input did not receive focus');
+  find('.quick button').click();
+  check(find('#messages').lastElementChild.textContent.includes('одноместный'), 'Concierge did not answer about rooms');
+  find('#chat-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  check(document.activeElement === launcher, 'Escape did not restore chat focus');
+  check(find('#chat').hidden && launcher.getAttribute('aria-expanded') === 'false', 'Concierge did not close');
+  return 'Mobile menu, booking request and concierge passed';
+}
+
+async function exerciseDesktopLayout(width) {
+  await new Promise(requestAnimationFrame);
+  const logo = document.querySelector('.hotel-logo');
+  const box = logo.getBoundingClientRect();
+  if (!logo.naturalWidth || box.width < 210 || box.left < 0 || box.right > width) {
+    throw new Error('Hotel logo is missing or clipped at ' + width + 'px');
+  }
+  if (document.documentElement.scrollWidth > width) throw new Error('Horizontal overflow at ' + width + 'px');
+  const controls = [...document.querySelectorAll('#book input, #book select, #book > button')];
+  const bounds = controls.map(control => control.getBoundingClientRect());
+  if (bounds.length !== 5 || bounds.some(rect => Math.abs(rect.top - bounds[0].top) > 1 || Math.abs(rect.height - bounds[0].height) > 1)) {
+    throw new Error('Booking fields are not aligned at ' + width + 'px');
+  }
+  const cards = [...document.querySelectorAll('.room-price')];
+  const prices = cards.map(card => card.textContent.replace(/\s+/g, ' ').trim());
+  const expected = ['от 2 550 ₽ за сутки', 'от 2 750 ₽ за сутки', 'от 3 400 ₽ за сутки'];
+  if (prices.join('|') !== expected.join('|') || cards.some(card => !card.getBoundingClientRect().height)) {
+    throw new Error('Starting prices are missing at ' + width + 'px');
+  }
+  return 'Desktop layout and three starting prices passed at ' + width + 'px';
+}
