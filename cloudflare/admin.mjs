@@ -1,3 +1,4 @@
+import {ADMIN_RELEASE} from './admin-release.mjs';
 import {shortPasswordRole} from './admin-password.mjs';
 import {loadHospitality} from './hospitality-admin.mjs';
 import {hospitalityUISource} from './hospitality-ui.mjs';
@@ -16,7 +17,8 @@ import {adminHTML,adminJS,adminCSS} from './admin-ui.mjs';
 
 const secretOk=s=>typeof s==='string'&&s.length>=32&&s.length<=256;
 const headers={
-  'Cache-Control':'no-store',
+  'Cache-Control':'no-store, max-age=0, must-revalidate',
+  'X-Admin-Release':ADMIN_RELEASE,
   'X-Content-Type-Options':'nosniff',
   'X-Frame-Options':'DENY',
   'Referrer-Policy':'no-referrer',

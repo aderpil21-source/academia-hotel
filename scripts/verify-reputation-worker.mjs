@@ -1,3 +1,4 @@
+import {ADMIN_RELEASE} from '../cloudflare/admin-release.mjs';
 import assert from 'node:assert/strict';
 import {appendFile} from 'node:fs/promises';
 const env=process.env;
@@ -9,35 +10,32 @@ const base='https://academia-hotel-reviews.'+subdomain+'.workers.dev';
 async function req(path,token){
  return fetch(base+path,{headers:token?{Authorization:'Bearer '+token}:{},redirect:'error',signal:AbortSignal.timeout(15000)});
 }
-// Wait for the actual admin binding, not merely the public health endpoint.
+// Check the deployed release and the actual login form before attempting authentication.
 let ready=false,lastStatus='no response';
-for(let i=0;i<15;i++){
+for(let i=0;i<24;i++){
  try{
-  const health=await req('/healthz');
-  if(health.ok){
-   const anonymous=await req('/admin/api/session');
-   lastStatus=String(anonymous.status);
-   if(anonymous.status===401){
-    const body=await anonymous.json();
-    assert.equal(body.error,'unauthorized','Unexpected anonymous response');
-    ready=true;break;
-   }
-   if(![404,429,503].includes(anonymous.status))throw Error('Unexpected anonymous admin status '+anonymous.status);
-  }else lastStatus='health '+health.status;
- }catch(e){
-  if(e.name!=='TimeoutError'&&e.name!=='AbortError'&&!(e instanceof TypeError))throw e;
-  lastStatus=e.name;
- }
- if(i<14)await new Promise(r=>setTimeout(r,5000));
+  const page=await req('/admin?release='+encodeURIComponent(ADMIN_RELEASE)+'&check='+i);
+  const html=await page.text();
+  lastStatus=String(page.status)+' / release '+(page.headers.get('X-Admin-Release')||'missing');
+  if(page.ok&&page.headers.get('X-Admin-Release')===ADMIN_RELEASE&&html.includes('minlength="8"')&&!html.includes('minlength="32"')){
+   ready=true;break;
+  }
+ }catch(e){lastStatus=e.name;}
+ if(i<23)await new Promise(r=>setTimeout(r,5000));
 }
-assert.ok(ready,'Admin readiness failed; last status: '+lastStatus);
-assert.equal((await req('/admin')).status,200);
+assert.ok(ready,'Expected admin release unavailable: '+lastStatus);
+const anonymous=await req('/admin/api/session');
+assert.equal(anonymous.status,401,'Admin must deny anonymous requests');
+assert.equal((await anonymous.json()).error,'unauthorized');
 const mod=await req('/admin/api/session',env.ADMIN_MODERATOR_TOKEN);
 assert.equal(mod.status,200,'Moderator authentication failed');
 assert.equal((await mod.json()).role,'moderator');
 if(env.ADMIN_MODERATOR_PASSWORD){
  const short=await req('/admin/api/session',env.ADMIN_MODERATOR_PASSWORD);
- assert.equal(short.status,200,'Short password authentication failed');assert.equal((await short.json()).role,'moderator');
+ assert.equal(short.status,200,'Short password authentication failed on verified release');
+ assert.equal((await short.json()).role,'moderator');
+ // Verify another protected endpoint with the same short password.
+ assert.equal((await req('/admin/api/reviews',env.ADMIN_MODERATOR_PASSWORD)).status,200,'Short password API access failed');
 }
 if(env.ADMIN_VIEWER_TOKEN){
  const viewer=await req('/admin/api/session',env.ADMIN_VIEWER_TOKEN);

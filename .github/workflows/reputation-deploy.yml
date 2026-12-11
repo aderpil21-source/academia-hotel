@@ -1,6 +1,10 @@
 name: Deploy hotel reputation Worker
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'cloudflare/admin-release.mjs'
 permissions:
   contents: read
 concurrency:
