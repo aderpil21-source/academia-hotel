@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 
 const debuggerOrigin = 'http://127.0.0.1:9222';
-let targets;
-for (let attempt = 0; attempt < 50 && !targets; attempt++) {
+let page;
+for (let attempt = 0; attempt < 100 && !page; attempt++) {
   try {
-    targets = await (await fetch(debuggerOrigin + '/json/list', { signal: AbortSignal.timeout(1000) })).json();
+    const targets = await (await fetch(debuggerOrigin + '/json/list', { signal: AbortSignal.timeout(1000) })).json();
+    page = targets.find(target => target.type === 'page');
   } catch {
-    await new Promise(resolve => setTimeout(resolve, 200));
+    // Chromium may still be starting.
   }
+  if (!page) await new Promise(resolve => setTimeout(resolve, 200));
 }
-const page = targets?.find(target => target.type === 'page');
 assert.ok(page, 'Chromium debugging page did not start');
 
 const socket = new WebSocket(page.webSocketDebuggerUrl);
