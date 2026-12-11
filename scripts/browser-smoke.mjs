@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+
+const debuggerOrigin = 'http://127.0.0.1:9222';
+let targets;
+for (let attempt = 0; attempt < 50 && !targets; attempt++) {
+  try {
+    targets = await (await fetch(debuggerOrigin + '/json/list', { signal: AbortSignal.timeout(1000) })).json();
+  } catch {
+    await new Promise(resolve => setTimeout(resolve, 200));
+  }
+}
+const page = targets?.find(target => target.type === 'page');
+assert.ok(page, 'Chromium debugging page did not start');
+
+const socket = new WebSocket(page.webSocketDebuggerUrl);
+const pending = new Map();
+let serial = 0;
+socket.addEventListener('message', event => {
+  const message = JSON.parse(event.data);
+  const finish = pending.get(message.id);
+  if (finish) {
+    pending.delete(message.id);
+    finish(message);
+  }
+});
+await new Promise((resolve, reject) => {
+  socket.addEventListener('open', resolve, { once: true });
+  socket.addEventListener('error', reject, { once: true });
+});
+
+function command(method, params = {}) {
+  const id = ++serial;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error(method + ' timed out'));
+    }, 10000);
+    pending.set(id, message => {
+      clearTimeout(timer);
+      if (message.error) reject(new Error(message.error.message));
+      else resolve(message.result);
+    });
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+}
+
+try {
+  await command('Emulation.setDeviceMetricsOverride', {
+    width: 390, height: 844, deviceScaleFactor: 2, mobile: true,
+  });
+  await command('Page.navigate', { url: 'http://127.0.0.1:8080/' });
+  let ready = false;
+  for (let attempt = 0; attempt < 50 && !ready; attempt++) {
+    const status = await command('Runtime.evaluate', {
+      expression: "document.readyState === 'complete' && Boolean(document.querySelector('#arrive')?.value)",
+      returnByValue: true,
+    });
+    ready = status.result.value;
+    if (!ready) await new Promise(resolve => setTimeout(resolve, 200));
+  }
+  assert.ok(ready, 'Booking JavaScript did not initialize');
+
+  const result = await command('Runtime.evaluate', {
+    expression: '(' + exerciseGuestJourney.toString() + ')()',
+    returnByValue: true,
+  });
+  assert.ok(!result.exceptionDetails, result.exceptionDetails?.exception?.description);
+  console.log(result.result.value);
+} finally {
+  socket.close();
+}
+
+function exerciseGuestJourney() {
+  const find = selector => document.querySelector(selector);
+  function check(condition, message) {
+    if (!condition) throw new Error(message);
+  }
+  check(window.innerWidth === 390, 'Unexpected mobile viewport');
+  check(document.documentElement.scrollWidth <= window.innerWidth, 'Horizontal overflow on mobile');
+
+  const menu = find('#menu');
+  menu.click();
+  check(menu.getAttribute('aria-expanded') === 'true', 'Menu did not open');
+  find('#nav a[href="#rooms"]').click();
+  check(menu.getAttribute('aria-expanded') === 'false', 'Menu did not close after navigation');
+
+  const arrival = find('#arrive');
+  const departure = find('#depart');
+  check(departure.value > arrival.value, 'Default checkout must follow arrival');
+  arrival.value = '2099-12-31';
+  arrival.dispatchEvent(new Event('change'));
+  check(departure.value === '2100-01-01', 'Checkout did not roll into the next year');
+
+  const room = find('[data-room]');
+  room.click();
+  const dialog = find('#request');
+  check(dialog.open, 'Booking dialog did not open');
+  check(find('#request-summary').textContent.includes(room.dataset.room), 'Room type missing in summary');
+  const email = new URL(find('#mail').href);
+  check(email.protocol === 'mailto:' && email.searchParams.get('body').includes(departure.value), 'Email request lost checkout date');
+  find('#request .close').click();
+  check(!dialog.open, 'Booking dialog did not close');
+
+  const launcher = find('.chat-launch');
+  launcher.click();
+  check(document.activeElement === find('#chat-input'), 'Chat input did not receive focus');
+  find('.quick button').click();
+  check(find('#messages').lastElementChild.textContent.includes('одноместный'), 'Concierge did not answer about rooms');
+  find('#chatclose').click();
+  check(find('#chat').hidden && launcher.getAttribute('aria-expanded') === 'false', 'Concierge did not close');
+  return 'Mobile menu, booking request and concierge passed';
+}

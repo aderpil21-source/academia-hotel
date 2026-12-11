@@ -29,6 +29,13 @@ jobs:
       - run: node scripts/http-smoke.mjs
         env:
           SITE_TEST_ORIGIN: http://127.0.0.1:8080
+      - name: Mobile browser smoke test
+        run: |
+          google-chrome --headless --no-sandbox --disable-dev-shm-usage \
+            --user-data-dir="$(mktemp -d)" --remote-debugging-port=9222 about:blank &
+          chrome_pid=$!
+          trap 'kill "$chrome_pid" 2>/dev/null || true' EXIT
+          node scripts/browser-smoke.mjs
       - run: node scripts/http-load.mjs
       - if: failure()
         run: docker compose logs --no-color
