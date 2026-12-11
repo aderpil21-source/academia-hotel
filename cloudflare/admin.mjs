@@ -1,3 +1,5 @@
+import {loadAnalytics} from './reputation-analytics.mjs';
+import {analyticsUISource} from './analytics-ui.mjs';
 import {prepareImport,saveImport,MAX_IMPORT_BYTES} from './review-import.mjs';
 import {importUI} from './import-ui.mjs';
 import {importParserSource} from './import-parser-source.mjs';
@@ -35,6 +37,7 @@ export async function handleAdmin(request,env){
   }
   if(path==='/admin/app.js'&&request.method==='GET')return asset(adminJS,'text/javascript');
   if(path==='/admin/import.js'&&request.method==='GET')return asset(importParserSource+'\n'+importUI,'text/javascript');
+  if(path==='/admin/analytics.js'&&request.method==='GET')return asset(analyticsUISource,'text/javascript');
   if(path==='/admin/app.css'&&request.method==='GET')return asset(adminCSS,'text/css');
   if(!path.startsWith('/admin/api/'))return json(404,{error:'not_found'});
   if(!secretOk(env.ADMIN_MODERATOR_TOKEN)&&!secretOk(env.ADMIN_VIEWER_TOKEN))return json(503,{error:'admin_not_configured'});
@@ -59,6 +62,7 @@ export async function handleAdmin(request,env){
       const {results}=await env.REVIEWS_DB.prepare('SELECT review_id,old_status,new_status,reason,actor,occurred_at FROM admin_review_audit ORDER BY id DESC LIMIT 100').all();
       return json(200,{events:results});
     }
+    if(path==='/admin/api/analytics'&&request.method==='GET')return json(200,await loadAnalytics(env.REVIEWS_DB));
     if(path==='/admin/api/sources'&&request.method==='GET'){
       // Fetch only the fixed public snapshot, not an operator-supplied URL.
       const res=await fetch('https://aderpil21-source.github.io/academia-hotel/assets/review-snapshot.json',{redirect:'error',signal:AbortSignal.timeout(8000)});
