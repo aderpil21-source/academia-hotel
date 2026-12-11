@@ -1,0 +1,33 @@
+{
+  "ratings": [
+    {
+      "source": "Яндекс Карты",
+      "rating": 4.5,
+      "maxRating": 5,
+      "url": "https://yandex.com/maps/org/akademicheskaya/1815054122/reviews/",
+      "observedAt": "2026-12-11"
+    },
+    {
+      "source": "TopHotels",
+      "rating": 4.56,
+      "maxRating": 5,
+      "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
+      "observedAt": "2026-12-11 (доступная копия)"
+    },
+    {
+      "source": "101Hotels",
+      "rating": 9.3,
+      "maxRating": 10,
+      "url": "https://101hotels.com/opinions/hotel/kaliningrad/gostinitsa_akademicheskaya_2.html",
+      "observedAt": "2026-12-11"
+    },
+    {
+      "source": "Островок",
+      "rating": 7.9,
+      "maxRating": 10,
+      "url": "https://ostrovok.ru/hotel/russia/kaliningrad/mid6684148/gostinitsa_akademicheskaia/",
+      "observedAt": "2026-12-11 (доступная копия)"
+    }
+  ],
+  "reviews": []
+}

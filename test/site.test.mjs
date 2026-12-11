@@ -20,6 +20,6 @@ test('HTML uses local assets and an external module', async () => {
   assert.match(html, /<script type="module" src="assets\/site\.js"><\/script>/);
   assert.doesNotMatch(html, /data:image|<script\s*>|\son\w+=/i);
   for (const [, path] of html.matchAll(/(?:src|href)="(assets\/[^"]+)"/g)) {
-    await access(new URL('../' + path, import.meta.url));
+    await access(new URL('../' + path.split('?')[0], import.meta.url));
   }
 });

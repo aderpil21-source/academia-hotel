@@ -8,7 +8,7 @@ const curated = [
   { name: 'Сергей', rating: 10, maxRating: 10, text: 'В номере «Стандарт» организована отличная рабочая зона: удобный стол, розетки рядом, интернет летает.', createdAt: '2026-09-03', source: '101Hotels', url: 'https://101hotels.com/opinions/hotel/kaliningrad/gostinitsa_akademicheskaya_2.html', excerpt: true },
   {
     "name": "Елена",
-    "rating": 5,
+    "rating": 4.67,
     "maxRating": 5,
     "text": "Номера отличные с хорошими матрасами, подушками и одеялами.",
     "createdAt": "2023-12-20",
@@ -59,10 +59,10 @@ function selectReviews(reviews) {
   const seen = new Set();
   return reviews.filter(review => {
     const max = Number(review.maxRating ?? 5);
-    return (max === 5 || max === 10) && Number(review.rating) === max &&
+    return (max === 5 || max === 10) && Number.isFinite(Number(review.rating)) && Number(review.rating) > 0 && Number(review.rating) <= max &&
       typeof review.text === 'string' && review.text.trim() &&
       (!review.source || safeSource(review));
-  }).sort((a,b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0))
+  }).sort((a,b) => (Number(b.rating)/Number(b.maxRating ?? 5)) - (Number(a.rating)/Number(a.maxRating ?? 5)) || (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0))
     .filter(review => {
       const key = review.text.trim().toLocaleLowerCase('ru').replace(/\s+/g,' ');
       if (seen.has(key)) return false;
@@ -78,12 +78,12 @@ function addReview(review) {
   const stars = document.createElement('span');
   stars.className = 'review-stars';
   stars.setAttribute('aria-hidden', 'true');
-  stars.textContent = '★★★★★';
+  const normalized = Number(review.rating) / Number(review.maxRating ?? 5) * 5;
+  stars.textContent = '★'.repeat(Math.round(normalized)) + '☆'.repeat(5-Math.round(normalized));
   stars.style.color = '#F5B800';
   const score = document.createElement('span');
   score.className = 'review-score';
-  score.textContent = '5 из 5';
-  if (Number(review.maxRating) === 10) score.textContent += ' (10/10 в источнике)';
+  score.textContent = normalized.toLocaleString('ru-RU',{maximumFractionDigits:2}) + ' из 5';
   rating.append(stars, score);
   const name = document.createElement('strong');
   name.textContent = review.name || 'Гость';
@@ -92,8 +92,6 @@ function addReview(review) {
   text.textContent = review.excerpt ? '«' + review.text + '…»' : review.text;
   const meta = document.createElement('p');
   meta.className = 'review-source';
-  const stamp = Date.parse(review.createdAt);
-  if (Number.isFinite(stamp)) meta.textContent = new Intl.DateTimeFormat('ru-RU',{dateStyle:'long',timeZone:'UTC'}).format(stamp) + ' · ';
   const url = safeSource(review);
   if (url) {
     const link = document.createElement('a');
@@ -108,21 +106,47 @@ function render(reviews) {
   const selected = selectReviews(reviews);
   list.replaceChildren();
   selected.slice(0,Number(list.dataset.limit)||selected.length).forEach(addReview);
-  status.textContent = selected.length ? '' : 'Пока нет доступных отзывов с максимальной оценкой.';
+  status.textContent = selected.length ? '' : 'Пока нет доступных отзывов.';
+}
+function showIndex(ratings) {
+  const valid = Array.isArray(ratings) ? ratings.filter(r => safeSource(r) && Number.isFinite(r.rating) && [5,10].includes(r.maxRating) && r.rating > 0 && r.rating <= r.maxRating) : [];
+  const unique = [...new Map(valid.map(r => [r.source === 'Яндекс Путешествия' ? 'Яндекс Карты' : r.source,r])).values()];
+  if (!unique.length) return;
+  const average = unique.reduce((sum,r) => sum + r.rating / r.maxRating * 10,0) / unique.length;
+  document.querySelector('#hospitality-value').textContent = average.toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
+  document.querySelector('#hospitality-caption').textContent = 'Средняя оценка · ' + unique.length + ' источника';
+  const details = document.querySelector('#hospitality-sources');
+  details.replaceChildren();
+  for (const r of unique) {
+    const line = document.createElement('p');
+    const link = document.createElement('a');
+    link.href = safeSource(r); link.target = '_blank'; link.rel = 'noopener';
+    link.textContent = r.source + ': ' + r.rating.toLocaleString('ru-RU') + '/' + r.maxRating;
+    line.append(link);
+    if (r.observedAt) line.append(' · данные на ' + r.observedAt);
+    details.append(line);
+  }
+  document.querySelector('#hospitality-index').hidden = false;
 }
 render(curated);
+let imported = [];
+try {
+  const res = await fetch(new URL('assets/review-snapshot.json',document.baseURI),{cache:'no-store',signal:AbortSignal.timeout(5000)});
+  if (!res.ok) throw Error('snapshot unavailable');
+  const snapshot = await res.json();
+  imported = Array.isArray(snapshot.reviews) ? snapshot.reviews.filter(safeSource) : [];
+  showIndex(snapshot.ratings);
+  render([...imported,...curated]);
+} catch { /* Keep locally available reviews. */ }
 try {
   const response = await fetch(endpoint,{signal:AbortSignal.timeout(5000)});
   if (!response.ok) throw new Error('Reviews unavailable');
   const data = await response.json();
   if (!Array.isArray(data.reviews)) throw new Error('Unexpected response');
-  // Server-side partner adapters may supply normalized, attributed externalReviews.
   const external = Array.isArray(data.externalReviews) ? data.externalReviews.filter(safeSource) : [];
-  render([...external,...data.reviews,...curated]);
+  render([...external,...imported,...data.reviews,...curated]);
   if (form) form.hidden = data.acceptsSubmissions === false;
-} catch {
-  // Static hosting still displays checked, dated excerpts.
-}
+} catch { /* Static hosting still displays checked excerpts. */ }
 if (form) form.addEventListener('submit', async event => {
   event.preventDefault();
   const button = form.querySelector('button');

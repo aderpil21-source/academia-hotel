@@ -3,8 +3,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '0 9 * * *' # 12:00 Moscow (UTC+3)
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 concurrency:
@@ -15,6 +17,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Refresh authorized review feed
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          REVIEW_FEED_URL: ${{ secrets.REVIEW_FEED_URL }}
+          REVIEW_FEED_TOKEN: ${{ secrets.REVIEW_FEED_TOKEN }}
+        run: |
+          node scripts/sync-reviews.mjs
+          if ! git diff --quiet -- assets/review-snapshot.json; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add assets/review-snapshot.json
+            git commit -m 'Refresh authorized guest review snapshot'
+            git push origin HEAD:main
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
