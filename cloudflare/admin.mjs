@@ -1,3 +1,5 @@
+import {generateReply} from './reply-ai.mjs';
+import {replyCoreSource,assistantUISource} from './reply-ui-source.mjs';
 import {loadAnalytics} from './reputation-analytics.mjs';
 import {analyticsUISource} from './analytics-ui.mjs';
 import {prepareImport,saveImport,MAX_IMPORT_BYTES} from './review-import.mjs';
@@ -38,6 +40,7 @@ export async function handleAdmin(request,env){
   if(path==='/admin/app.js'&&request.method==='GET')return asset(adminJS,'text/javascript');
   if(path==='/admin/import.js'&&request.method==='GET')return asset(importParserSource+'\n'+importUI,'text/javascript');
   if(path==='/admin/analytics.js'&&request.method==='GET')return asset(analyticsUISource,'text/javascript');
+  if(path==='/admin/assistant.js'&&request.method==='GET')return asset(replyCoreSource+'\n'+assistantUISource,'text/javascript');
   if(path==='/admin/app.css'&&request.method==='GET')return asset(adminCSS,'text/css');
   if(!path.startsWith('/admin/api/'))return json(404,{error:'not_found'});
   if(!secretOk(env.ADMIN_MODERATOR_TOKEN)&&!secretOk(env.ADMIN_VIEWER_TOKEN))return json(503,{error:'admin_not_configured'});
@@ -69,6 +72,17 @@ export async function handleAdmin(request,env){
       if(!res.ok)return json(502,{error:'snapshot_unavailable'});
       const s=await res.json();
       return json(200,{ratings:s.ratings??[],coverage:s.sourceStatus??{},importedCount:Array.isArray(s.reviews)?s.reviews.length:0});
+    }
+    if(path==='/admin/api/reply'&&request.method==='POST'){
+      if(role!=='moderator')return json(403,{error:'insufficient_role'});
+      if(origin!==url.origin)return json(403,{error:'origin'});
+      if(request.headers.get('Content-Type')?.split(';')[0].trim()!=='application/json')return json(415,{error:'content_type'});
+      const reader=request.body?.getReader();if(!reader)return json(400,{error:'invalid_body'});
+      const chunks=[];let size=0;
+      try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>4096){await reader.cancel();return json(413,{error:'size'});}chunks.push(value);}}finally{reader.releaseLock();}
+      let data;try{data=JSON.parse(await new Blob(chunks).text());}catch{return json(400,{error:'invalid_json'});}
+      if(!data||Object.keys(data).some(k=>k!=='brief'))return json(422,{error:'invalid_brief'});
+      try{return json(200,await generateReply(env,data.brief));}catch(e){if(e.message==='invalid_brief')return json(422,{error:'invalid_brief'});throw e;}
     }
     if(path==='/admin/api/import'&&request.method==='POST'){
       if(role!=='moderator')return json(403,{error:'insufficient_role'});
