@@ -1,5 +1,6 @@
-const endpoint = new URL('api/v1/reviews', document.baseURI);
 const form = document.querySelector('#review-form');
+const useHostedReviews = location.origin === 'https://aderpil21-source.github.io' && form.dataset.reviewApi;
+const endpoint = useHostedReviews ? new URL(form.dataset.reviewApi) : new URL('api/v1/reviews', document.baseURI);
 const list = document.querySelector('#review-list');
 const status = document.querySelector('#review-status');
 
@@ -25,7 +26,7 @@ try {
   if (!Array.isArray(data.reviews)) throw new Error('Unexpected response');
   data.reviews.forEach(addReview);
   status.textContent = data.reviews.length ? '' : 'Здесь пока нет отзывов.';
-  form.hidden = false;
+  form.hidden = data.acceptsSubmissions === false;
 } catch {
   status.textContent = 'Отзывы доступны на внешних площадках.';
 }
