@@ -26,3 +26,14 @@ export async function fetchPublishedReviews(endpoint,fetcher=fetch){
  }catch{incomplete=true;}
  return {own,external,incomplete,acceptsSubmissions:false};
 }
+
+export async function fetchStaticReviews(base,fetcher=fetch){
+ try{
+  const res=await fetcher(new URL('assets/published-reviews.json',base),{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(5000)});
+  if(!res.ok)throw Error('snapshot unavailable');
+  const data=await res.json();
+  if(!Array.isArray(data.own)||!Array.isArray(data.external)||data.own.length+data.external.length>25000)throw Error('invalid snapshot');
+  const fresh=Number.isFinite(Date.parse(data.generatedAt))&&Date.now()-Date.parse(data.generatedAt)<48*60*60*1000;
+  return {own:data.own.filter(r=>r&&!r.source&&validReview(r)),external:data.external.filter(r=>r&&safeSource(r)&&validReview(r)),incomplete:data.incomplete!==false||!fresh,acceptsSubmissions:false};
+ }catch{return {own:[],external:[],incomplete:true,acceptsSubmissions:false};}
+}

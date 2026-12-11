@@ -1,0 +1,51 @@
+name: Publish hotel to Yandex Object Storage
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '30 9 * * *' # 12:30 Moscow, after main review feed refresh
+permissions:
+  contents: read
+concurrency:
+  group: hotel-yandex-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.YC_HOTEL_DEPLOY_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate configuration
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.YC_HOTEL_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.YC_HOTEL_SECRET_ACCESS_KEY }}
+        run: |
+          test -n "$AWS_ACCESS_KEY_ID" && test -n "$AWS_SECRET_ACCESS_KEY" || { echo "::error::Yandex Object Storage credentials not configured"; exit 1; }
+      - run: npm ci --ignore-scripts && npm test
+      - run: pip install Pillow
+      - run: python prepare_photos.py
+      - run: node scripts/build-yandex-site.mjs
+      - name: Upload public website only
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.YC_HOTEL_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.YC_HOTEL_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ru-central1
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: |
+          aws configure set default.s3.addressing_style path
+          aws --endpoint-url https://storage.yandexcloud.net s3 sync site-ru/assets/ s3://ranepa-hotel.ru/assets/ --exclude '*.mjs' --cache-control 'no-cache' --only-show-errors
+          aws --endpoint-url https://storage.yandexcloud.net s3 sync site-ru/assets/ s3://ranepa-hotel.ru/assets/ --exclude '*' --include '*.mjs' --content-type text/javascript --cache-control 'no-cache' --only-show-errors
+          aws --endpoint-url https://storage.yandexcloud.net s3 sync site-ru/ s3://ranepa-hotel.ru/ --exclude '*' --include '*.html' --content-type 'text/html; charset=utf-8' --cache-control 'no-cache' --only-show-errors
+          aws --endpoint-url https://storage.yandexcloud.net s3 cp site-ru/assets/published-reviews.json s3://ranepa-hotel.ru/assets/published-reviews.json --content-type application/json --cache-control 'no-store' --only-show-errors
+      - name: Verify bucket public website
+        run: |
+          curl --fail --silent --show-error --retry 3 --max-time 20 https://website.yandexcloud.net/ranepa-hotel.ru/index.html | grep -q 'data-reviews-mode="snapshot"'
+          curl --fail --silent --show-error --retry 3 --max-time 20 https://website.yandexcloud.net/ranepa-hotel.ru/assets/published-reviews.json | python -m json.tool >/dev/null
