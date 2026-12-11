@@ -1,3 +1,5 @@
+import {loadSyncJournal} from './sync-journal.mjs';
+import {syncJournalUISource} from './sync-journal-ui.mjs';
 import {listAlerts,markAlertRead} from './review-alerts.mjs';
 import {alertsUISource} from './alerts-ui.mjs';
 import {generateReply} from './reply-ai.mjs';
@@ -44,6 +46,7 @@ export async function handleAdmin(request,env){
   if(path==='/admin/analytics.js'&&request.method==='GET')return asset(analyticsUISource,'text/javascript');
   if(path==='/admin/assistant.js'&&request.method==='GET')return asset(replyCoreSource+'\n'+assistantUISource,'text/javascript');
   if(path==='/admin/alerts.js'&&request.method==='GET')return asset(alertsUISource,'text/javascript');
+  if(path==='/admin/sync-journal.js'&&request.method==='GET')return asset(syncJournalUISource,'text/javascript');
   if(path==='/admin/app.css'&&request.method==='GET')return asset(adminCSS,'text/css');
   if(!path.startsWith('/admin/api/'))return json(404,{error:'not_found'});
   if(!secretOk(env.ADMIN_MODERATOR_TOKEN)&&!secretOk(env.ADMIN_VIEWER_TOKEN))return json(503,{error:'admin_not_configured'});
@@ -83,6 +86,7 @@ export async function handleAdmin(request,env){
       if(typeof data?.id!=='string'||!data.id||data.id.length>150)return json(422,{error:'invalid_id'});
       return json(200,{changed:await markAlertRead(env.REVIEWS_DB,data.id)});
     }
+    if(path==='/admin/api/sync-journal'&&request.method==='GET')return json(200,await loadSyncJournal(env.REVIEWS_DB));
     if(path==='/admin/api/analytics'&&request.method==='GET')return json(200,await loadAnalytics(env.REVIEWS_DB));
     if(path==='/admin/api/sources'&&request.method==='GET'){
       // Fetch only the fixed public snapshot, not an operator-supplied URL.
