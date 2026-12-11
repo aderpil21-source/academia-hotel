@@ -43,10 +43,10 @@ jobs:
         run: docker save academia-hotel:local | gzip > academia-hotel-image.tar.gz
       - name: Scan container and repository
         run: |
-          scanner=aquasec/trivy:0.74.0
+          scanner=aquasec/trivy:0.74.0@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969
           docker volume create academia-trivy-cache
           docker run --rm -v "$PWD:/scan:ro" -v academia-trivy-cache:/root/.cache/trivy "$scanner" \
-            fs --scanners secret --exit-code 1 /scan
+            fs --scanners secret --skip-dirs /scan/.git --skip-files /scan/academia-hotel-image.tar.gz --exit-code 1 /scan
           docker run --rm -v "$PWD:/scan:ro" -v academia-trivy-cache:/root/.cache/trivy "$scanner" \
             image --input /scan/academia-hotel-image.tar.gz --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
       - uses: actions/upload-artifact@v4
