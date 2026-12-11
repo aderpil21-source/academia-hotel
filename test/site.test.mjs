@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { readFile, access } from 'node:fs/promises';
+import { test } from 'node:test';
+import { hotelDate, nextDate } from '../assets/booking-dates.mjs';
+
+test('booking opens on the hotel’s local date', () => {
+  assert.equal(hotelDate(new Date('2026-12-31T22:00:00Z')), '2027-01-01');
+});
+
+test('checkout rolls over months, leap days and years', () => {
+  assert.equal(nextDate('2028-02-28'), '2028-02-29');
+  assert.equal(nextDate('2028-02-29'), '2028-03-01');
+  assert.equal(nextDate('2026-12-31'), '2027-01-01');
+});
+
+test('HTML uses local assets and an external module', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(Buffer.byteLength(html) < 120_000);
+  assert.match(html, /script-src 'self'/);
+  assert.match(html, /<script type="module" src="assets\/site\.js"><\/script>/);
+  assert.doesNotMatch(html, /data:image|<script\s*>|\son\w+=/i);
+  for (const [, path] of html.matchAll(/(?:src|href)="(assets\/[^"]+)"/g)) {
+    await access(new URL('../' + path, import.meta.url));
+  }
+});

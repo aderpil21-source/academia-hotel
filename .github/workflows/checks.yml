@@ -1,0 +1,19 @@
+name: Site checks
+on:
+  pull_request:
+  push:
+    branches: [main, production-foundation]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: npm ci --ignore-scripts
+      - run: node --check assets/site.js
+      - run: npm test
