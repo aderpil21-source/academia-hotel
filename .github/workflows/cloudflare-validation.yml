@@ -22,3 +22,5 @@ jobs:
           sed 's/REPLACE_WITH_D1_DATABASE_ID/00000000-0000-4000-8000-000000000001/' cloudflare/wrangler.example.toml > cloudflare/wrangler.ci.toml
           npx --yes wrangler@4.173.0 d1 migrations apply academia-hotel-reviews --local --config cloudflare/wrangler.ci.toml
           npx --yes wrangler@4.173.0 deploy --dry-run --config cloudflare/wrangler.ci.toml --outdir /tmp/academia-worker
+      - name: Validate production bundle without publishing
+        run: npx --yes wrangler@4.173.0 deploy --dry-run --config wrangler.toml --outdir /tmp/academia-worker-production
