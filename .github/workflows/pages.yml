@@ -59,7 +59,7 @@ jobs:
           for number in $(seq -w 1 44); do
             test -s "site/assets/gallery/${number}.webp" || { echo "Missing gallery photo: ${number}.webp"; exit 1; }
           done
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
   deploy:
