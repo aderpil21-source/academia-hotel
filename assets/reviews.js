@@ -1,6 +1,8 @@
 import {describeIndex} from './hospitality-history.mjs';
 import {safeSource, trustedImported, selectReviews, calculateIndex} from './review-catalog.mjs';
-const endpoint = new URL('api/v1/reviews', document.baseURI);
+import {reviewEndpoint,fetchPublishedReviews,LIVE_ENDPOINT} from './live-reviews.mjs';
+const endpoint = reviewEndpoint(document.baseURI);
+const remote = endpoint.href === LIVE_ENDPOINT;
 const form = document.querySelector('#review-form');
 const list = document.querySelector('#review-list');
 const status = document.querySelector('#review-status');
@@ -125,26 +127,12 @@ try {
   fallback = fallback.filter(r => !(r.source === 'TopHotels' && snapshot.sourceStatus?.TopHotels?.coverage === 'all_listed_records_including_rating_only') && !importedKeys.has([r.source,String(r.name).toLocaleLowerCase('ru'),String(r.createdAt).slice(0,10)].join('|')));
   render([...imported,...fallback]);
 } catch { /* Keep locally available reviews. */ }
-const own = [], external = [];
-try {
-  let offset = 0;
-  for (;;) {
-    const url = new URL(endpoint);
-    url.searchParams.set('offset',String(offset));
-    const response = await fetch(url,{signal:AbortSignal.timeout(5000)});
-    if (!response.ok) throw new Error('Reviews unavailable');
-    const data = await response.json();
-    if (!Array.isArray(data.reviews)) throw new Error('Unexpected response');
-    own.push(...data.reviews);
-    if (Array.isArray(data.externalReviews)) external.push(...data.externalReviews.filter(safeSource));
-    if (form) form.hidden = data.acceptsSubmissions === false;
-    if (data.nextOffset == null) break;
-    if (!Number.isSafeInteger(data.nextOffset) || data.nextOffset <= offset) throw Error('Invalid review pagination');
-    offset = data.nextOffset;
-  }
-} catch { incomplete = own.length > 0; }
-render([...external,...imported,...own,...fallback]);
-if (form) form.addEventListener('submit', async event => {
+const {own,external,incomplete:liveIncomplete,acceptsSubmissions}=await fetchPublishedReviews(endpoint);
+incomplete=liveIncomplete;
+// The production guest form is a separate consent-gated flow; never enable legacy submissions on Pages.
+if(form)form.hidden=remote||!acceptsSubmissions;
+render([...imported,...fallback,...external,...own]);
+if (form && !remote) form.addEventListener('submit', async event => {
   event.preventDefault();
   const button = form.querySelector('button');
   const fields = new FormData(form);

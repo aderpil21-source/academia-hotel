@@ -31,7 +31,8 @@ export function validReview(record) {
 }
 const clean=s=>String(s??'').normalize('NFC').trim().toLocaleLowerCase('ru').replace(/\s+/g,' ');
 const key=r=>JSON.stringify([r.source||'site',r.id||[clean(r.name),r.createdAt,ratingValue(r),clean(r.text)]]);
-const contentKey=r=>JSON.stringify([r.source||'site',clean(r.name),r.createdAt,ratingValue(r),clean(r.text),r.ratingOnly===true]);
+const dateKey=v=>Number.isFinite(Date.parse(v))?new Date(v).toISOString():String(v??'');
+const contentKey=r=>JSON.stringify([r.source||'site',clean(r.name),dateKey(r.createdAt),ratingValue(r),clean(r.text),r.ratingOnly===true]);
 const quality=r=>r.ratingOnly?0:r.excerpt?1:r.summary?2:3;
 export function selectReviews(records) {
   const byId=new Map(), byText=new Map();
