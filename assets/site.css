@@ -55,8 +55,16 @@ html{scroll-padding-top:205px}
 
 /* Use the full viewport with modest responsive gutters. */
 .header{background:#fff;backdrop-filter:none}
-.wrap{max-width:none;width:100%;padding-inline:clamp(20px,2.5vw,48px)}
-.hero-grid{max-width:none}
+.wrap{
+  width:min(1440px, calc(100% - 2 * var(--page-gutter)));
+  max-width:none;
+  padding-inline:0;
+}
+:root{--page-gutter:clamp(20px,3vw,40px)}
+.hero-grid{
+  width:min(1440px, calc(100% - 2 * var(--page-gutter)));
+  max-width:none;
+}
 @media(min-width:801px){
   .hero-copy{padding-left:clamp(20px,2.5vw,48px)}
 }
@@ -134,8 +142,8 @@ main .masthead{background:#fff}
 /* Homepage: clear orientation, then the hotel, rooms and guest reviews. */
 .header .links a[aria-current="page"]{color:var(--wine);text-decoration:underline;text-underline-offset:.38em;text-decoration-thickness:2px}
 .home-hero .hero-grid{grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);min-height:clamp(475px,47vw,610px)}
-.home-hero .hero-copy{padding:clamp(35px,5vw,76px) clamp(24px,5.5vw,95px) clamp(60px,7vw,106px)}
-.home-hero h1{font-size:clamp(39px,4.45vw,78px);line-height:1.06;letter-spacing:-.053em}
+.home-hero .hero-copy{padding:clamp(35px,5vw,76px) clamp(24px,4vw,64px) clamp(60px,7vw,106px) 0}
+.home-hero h1{font-size:clamp(39px,4.35vw,66px);line-height:1.06;letter-spacing:-.053em}
 .home-hero h1 span{font-weight:650}
 .home-hero .hero-photo{min-height:100%}
 .home-hero .hero-photo::before{width:3px;clip-path:none}
@@ -160,7 +168,7 @@ main .masthead{background:#fff}
 }
 @media(max-width:680px){
  .home-hero .hero-grid{min-height:0}
- .home-hero .hero-copy{padding:32px 24px 28px}
+ .home-hero .hero-copy{padding:32px 0 28px}
  .home-hero .hero-photo{min-height:0;height:clamp(215px,62vw,390px)}
  .home-hero .lead{font-size:16px;margin-bottom:20px}
  .home-hero .hero-photo::before{display:none}
