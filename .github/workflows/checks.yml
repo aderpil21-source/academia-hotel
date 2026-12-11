@@ -2,7 +2,7 @@ name: Site checks
 on:
   pull_request:
   push:
-    branches: [main, production-foundation]
+    branches: [main, production-foundation, approved-layout-pages]
 permissions:
   contents: read
 jobs:

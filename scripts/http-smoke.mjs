@@ -33,3 +33,7 @@ assert.equal((await request('/assets/missing.webp')).status, 404);
 assert.equal((await request('/package-lock.json')).status, 404);
 assert.equal((await request('/', { method: 'POST' })).status, 405);
 assert.equal((await request('/', { method: 'HEAD' })).status, 200);
+
+for (const path of ["/index.html","/rooms.html","/services.html","/offers.html","/guests.html","/news.html","/about.html","/contacts.html","/booking.html","/single-room.html","/double-room.html","/comfort-room.html"]) {
+  assert.equal((await request(path)).status, 200, path);
+}

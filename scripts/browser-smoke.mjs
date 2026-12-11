@@ -95,7 +95,7 @@ function exerciseGuestJourney() {
   const menu = find('#menu');
   menu.click();
   check(menu.getAttribute('aria-expanded') === 'true', 'Menu did not open');
-  find('#nav a[href="#rooms"]').click();
+  find('#nav a[href="#booking"]').click();
   check(menu.getAttribute('aria-expanded') === 'false', 'Menu did not close after navigation');
 
   menu.click();
