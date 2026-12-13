@@ -1,1 +1,18 @@
-{"version":1,"runs":[],"lastSuccess":null}
+{
+  "version": 1,
+  "runs": [
+    {
+      "provider": null,
+      "status": "skipped",
+      "startedAt": "2026-12-13T00:51:34.072Z",
+      "finishedAt": "2026-12-13T00:51:34.077Z",
+      "runId": "49047913168",
+      "previousCount": 14,
+      "currentCount": 14,
+      "addedCount": null,
+      "removedCount": null,
+      "reason": "not_configured"
+    }
+  ],
+  "lastSuccess": null
+}
