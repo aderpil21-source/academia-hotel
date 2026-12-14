@@ -2,7 +2,7 @@ const exit=document.createElement('button')
 exit.textContent='Выйти'
 document.querySelector('header').append(exit)
 async function logout(){
- let dest='/'
+ let dest=document.querySelector('#article')&&!document.querySelector('a[href="studio.html"]')?'/newsroom':'/'
  try{const r=await fetch('/logout',{method:'POST'});if(r.status===200&&location.hostname!=='127.0.0.1')dest='/cdn-cgi/access/logout'}finally{location.replace(dest)}
 }
 exit.onclick=logout
@@ -16,7 +16,7 @@ for(const event of ['pointerdown','keydown'])window.addEventListener(event,activ
 setInterval(async()=>{
  try{
   const r=await fetch('/session',{cache:'no-store'})
-  if(!r.ok)location.replace('/')
+  if(!r.ok)location.replace(location.pathname==='/editor.html'?'/newsroom':'/')
  }catch{document.body.replaceChildren()}
 },30000)
 

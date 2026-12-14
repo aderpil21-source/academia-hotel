@@ -1,16 +1,17 @@
+import {desk,login} from './desk.mjs'
 import {serve} from './online.mjs'
 const client_id='Iv23liM4YfmX1st4vnaa'
 const owner=294754193
 const cookie='__Host-studio'
-const headers={'Cache-Control':'private, no-store','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",'Content-Type':'text/html; charset=utf-8'}
+const headers={'Cache-Control':'private, no-store','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",'Content-Type':'text/html; charset=utf-8'}
 function page(status,html='',id){
  const h=new Headers(headers)
  if(id!==undefined)h.set('Set-Cookie',cookie+'='+id+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+(id?900:0))
  if(status===303)h.set('Location','/')
  return new Response(status===204?null:'<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Вход в студию</title><main><h1>Академическая · Студия</h1>'+html+'</main></html>',{status,headers:h})
 }
-const start='<form method="post" action="/auth/start"><button>Войти через GitHub</button></form>'
-const finish='<form method="post" action="/auth/finish"><button>Я подтвердил вход</button></form>'
+const start='<form method="post" action="/auth/start"><button>Войти через GitHub</button></form><p><a href="/newsroom">Вход для редакторов новостей</a></p>'
+const finish='<script defer src="/auth/watch.js"></script><p><a href="/">Открыть студию после входа</a></p><form method="post" action="/auth/finish"><button>Я подтвердил вход</button></form>'
 const key=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
 async function github(path,data){
  const r=await fetch('https://github.com/login/'+path,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json','User-Agent':'hotel-studio'},body:new URLSearchParams({client_id,...data}).toString(),redirect:'manual',signal:AbortSignal.timeout(25000)})
@@ -18,10 +19,11 @@ async function github(path,data){
  return r.json().catch(()=>({failure:'format'}))
 }
 export class StudioSession{
- constructor(ctx){this.db=ctx.storage}
+ constructor(ctx){this.ctx=ctx;this.db=ctx.storage}
  async alarm(){await this.db.deleteAll()}
  async fetch(req){
  const path=new URL(req.url).pathname
+ if(req.headers.get('X-Desk')==='1')return this.ctx.blockConcurrencyWhile(()=>desk(this.db,req))
  const db=this.db
  if(path==='/logout'){await db.deleteAll();return page(204,'','')}
  if(path==='/auth/start'){
@@ -35,7 +37,7 @@ export class StudioSession{
  }
  const s=await db.get('state')
  if(!s||s.until<=Date.now())return page(401,start,'')
- if(s.owner===owner)return page(204)
+ if(s.owner===owner)return path==='/auth/finish'?page(303):page(204)
  if(path!=='/auth/finish')return page(401,start)
  if(s.next>Date.now())return page(429,'<p>Повторите через '+Math.ceil((s.next-Date.now())/1000)+' сек.</p>'+finish)
  s.next=Date.now()+s.delay
@@ -67,21 +69,84 @@ export default {async fetch(req,env){
  let stage=1
  try{
  const {pathname:p,origin}=new URL(req.url)
+ if(p==='/auth/watch.js'&&req.method==='GET')return new Response(`
+ const form=document.querySelector('form[action="/auth/finish"]')
+ async function check(){
+  try{
+   const r=await fetch('/session',{cache:'no-store',redirect:'error'})
+   if(r.status===204){location.replace('/');return}
+  }catch{}
+ }
+ check()
+ addEventListener('pageshow',check)
+ form.addEventListener('submit',async e=>{
+  e.preventDefault()
+  const button=form.querySelector('button')
+  if(button.disabled)return
+  button.disabled=true
+  button.textContent='Проверяем вход…'
+  const timer=setInterval(check,2500)
+  try{
+   const r=await fetch('/auth/finish',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(55000)})
+   if(r.type==='opaqueredirect'||r.status===204){location.replace('/');return}
+   if([401,403].includes(r.status)){location.replace('/');return}
+   button.textContent=r.status===202||r.status===429?'Повторить через несколько секунд':'Повторить проверку'
+  }catch{button.textContent='Повторить проверку'}
+  finally{clearInterval(timer);button.disabled=false;check()}
+ })
+ `,{headers:{'Content-Type':'application/javascript','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})
+ const newsroom=(path,editor='',body)=>env.SESSIONS.get(env.SESSIONS.idFromName('newsroom-v1')).fetch(origin+path,{method:body===undefined?'GET':req.method,redirect:'manual',headers:{'X-Desk':'1','X-Editor':editor,'Content-Type':req.headers.get('Content-Type')||''},body})
+ if(p==='/feed'&&req.method==='GET')return newsroom('/feed')
+ if(p==='/newsroom'&&req.method==='GET')return login()
+ const write=p==='/control/news'&&req.method==='PUT'
+ const account=['/newsroom','/team/create','/team/revoke'].includes(p)
+ if(write||account){
+ if(req.headers.get('Origin')!==origin||req.method!==(write?'PUT':'POST'))return page(403)
+ if(!req.headers.has('Content-Length')||Number(req.headers.get('Content-Length'))>(write?210000:1024))return page(413)
+ if(!(req.headers.get('Content-Type')||'').startsWith(write?'application/json':'application/x-www-form-urlencoded'))return page(415)
+ if(p==='/newsroom'){
+ if(!(await env.LOGIN_LIMIT.limit({key:'news:'+req.headers.get('CF-Connecting-IP')})).success)return login('Повторите через минуту',429)
+ return newsroom(p,'',await req.text())
+ }
+ }
  const post=['/auth/start','/auth/finish','/logout'].includes(p)
- if(post?(req.method!=='POST'||req.headers.get('Origin')!==origin):req.method!=='GET')return page(403,'Вернитесь на главную страницу студии. '+start)
- let id=req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-studio=([a-f0-9]{64})(?:;|$)/)?.[1]
+ if(!write&&!account&&(post?(req.method!=='POST'||req.headers.get('Origin')!==origin):req.method!=='GET'))return page(403,'Вернитесь на главную страницу студии. '+start)
+ let id=req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-studio=([a-f0-9]{64}|n[a-f0-9]{48})(?:;|$)/)?.[1]
  if(p==='/auth/start'){
  if(!(await env.LOGIN_LIMIT.limit({key:req.headers.get('CF-Connecting-IP')||'unknown'})).success)return page(429,'Повторите через минуту')
  stage=2
  grant=await github('device/code',{}).catch(e=>({failure:e.name==='TimeoutError'?'timeout':/connection lost/i.test(e.message)?'disconnected':/redirect/i.test(e.message)?'redirect':/dns/i.test(e.message)?'dns':e instanceof TypeError?'request':'network'}))
  id=key()
  }
+ if(!id&&p==='/editor.html')return login('Войдите для доступа к новостям',401)
+ if(id?.startsWith('n')){
+ if(!['/','/editor.html','/session','/logout','/control/news','/assets/news.json','/assets/news.mjs','/assets/editor.mjs','/assets/session.mjs','/assets/site.css'].includes(p)&&!/^\/assets\/gallery\/\d\d\.webp$/.test(p))return page(403)
+ const editor=id.slice(1)
+ if(['/logout','/control/news','/assets/news.json'].includes(p))return newsroom(p,editor,write?await req.text():p==='/logout'?'':undefined)
+ const ok=await newsroom('/session',editor)
+ if(ok.status!==204)return ok
+ if(p==='/session')return new Response(null,{status:204,headers:{'Cache-Control':'no-store'}})
+ const r=await serve(req,{ASSETS:env.ASSETS},{role:'news',sub:editor})
+ if(!r.ok||!['/','/editor.html'].includes(p))return r
+ return new Response((await r.text()).replace('<html lang="ru"','<html lang="ru" data-editor="'+ok.headers.get('X-Profile')+'"').replace('<a href="studio.html">Управление сайтом</a>','').replace('href="news.html"','href="https://ranepa-hotel.ru/news.html"').replace(/<a href="https:\/\/github.com[^<]*<\/a>/,''),{headers:r.headers})
+ }
  if(!id)return p==='/'?page(200,start):page(401,start)
  stage=3
  const stub=env.SESSIONS.get(env.SESSIONS.idFromName(id),{locationHint:'enam'})
  stage=4
- const check=await stub.fetch(origin+(post?p:'/session'),{method:post?'POST':'GET',body:grant?JSON.stringify(grant):undefined,headers:{'X-Session':id}})
+ const check=await stub.fetch(origin+(post?p:'/session'),{redirect:'manual',method:post?'POST':'GET',body:grant?JSON.stringify(grant):undefined,headers:{'X-Session':id}})
+ if(p==='/auth/finish'&&[204,303].includes(check.status)){
+ const h=new Headers({'Location':'/','Cache-Control':'no-store'})
+ if(check.headers.has('Set-Cookie'))h.set('Set-Cookie',check.headers.get('Set-Cookie'))
+ return new Response(null,{status:303,headers:h})
+ }
  if(post||check.status!==204)return check
+ if(account||p==='/team'||p==='/control/news'||p==='/assets/news.json')return newsroom(p,'',write||account?await req.text():undefined)
+ if(p==='/studio.html'||p==='/'||p==='/editor.html'){
+ const r=await serve(req,{ASSETS:env.ASSETS},{role:'owner'})
+ if(!r.ok)return r
+ return new Response((await r.text()).replace('<header>','<header><a href="/team">Редакторы</a>'),{headers:r.headers})
+ }
  const type=p.match(/^\/control\/(studio|news)$/)?.[1]
  if(type){
  const r=await fetch('https://api.github.com/repos/aderpil21-source/academia-hotel/contents/assets/'+type+'.json?ref=main',{headers:{'User-Agent':'hotel-studio'},redirect:'manual',signal:AbortSignal.timeout(25000)})

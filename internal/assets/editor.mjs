@@ -2,7 +2,7 @@ import {review} from './session.mjs'
 if(window.top!==window.self){document.body.replaceChildren();throw Error("Frame blocked")}
 import {validate,links,render,ordered} from './news.mjs'
 const $=id=>document.getElementById(id)
-const form=$('article'), fields=form.elements, storage='hotel-news-v1'
+const form=$('article'), fields=form.elements, storage='hotel-news-v1'+(document.documentElement.dataset.editor||'')
 const status=s=>$('status').textContent=s
 const drafts=JSON.parse(localStorage.getItem(storage)||'{}')
 let posts=[],current,base,editing=false
@@ -84,7 +84,7 @@ async function save(remove){
   const headers={'Content-Type':'application/json'}
   const request=async(url,params={})=>{
    const res=await fetch(url,{headers,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000),...params})
-   if(!res.ok)throw Error(res.status===409?'Версия изменилась. Обновите страницу.':'GitHub '+res.status+'. Проверьте вход в GitHub CLI и состояние репозитория.')
+   if(!res.ok)throw Error(res.status===413?'Превышен размер выпуска. Сократите текст или снимите старые статьи.':res.status===401?'Сеанс завершён. Откройте редактор заново.':res.status===409?'Версия изменилась. Обновите страницу.':'Ошибка публикации '+res.status+'. Сохраните локальную копию.')
    return res.json()
   }
   const file=await request(api+'?ref=main')
@@ -100,7 +100,7 @@ async function save(remove){
   delete drafts[id]
   if(remove)drafts[id]={article:a,state:'Архив',base:null}
   persist();openPost(remove?id:a.id)
-  status('GitHub принял изменения. Дождитесь успешной сборки в разделе «Ход публикации».')
+  status(file.direct?'Изменения сохранены. Обновите новости на сайте через 30 секунд.':'GitHub принял изменения. Дождитесь успешной сборки в разделе «Ход публикации».')
  }catch(e){status(e.message)}finally{editing=false;document.querySelector('.layout').inert=false}
 }
 $('publish').onclick=()=>save(false)

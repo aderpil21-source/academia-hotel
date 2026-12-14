@@ -29,8 +29,10 @@ test('device grant, owner only, logout and expiry',async t=>{
  const done=await call('/auth/finish')
  if(user===1){assert.equal(done.status,403);assert.equal(state,null);continue}
  assert.equal(done.status,303)
+ assert.equal(done.headers.get('Location'),'/')
+ assert.equal((await call('/auth/finish')).status,303)
  assert.equal((await call('/session','GET')).status,204)
- assert.equal((await call('/control/news','PUT')).status,403)
+ assert.equal((await call('/control/studio','PUT')).status,403)
  state.until=0
  assert.equal((await call('/session','GET')).status,401)
  assert.equal((await call('/logout')).status,204)
