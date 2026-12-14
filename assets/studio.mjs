@@ -104,6 +104,19 @@ function swatches(){
   }
  }
  const p=document.createElement('p');p.textContent=colorSet()[k]||'Исходный цвет';root.append(p)
+ const theme={...state.theme,...local().theme}
+ const luminance=c=>{
+  const [r,g,b]=c.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4)
+  return .2126*r+.7152*g+.0722*b
+ }
+ for(const [name,fg,bg] of [['Кнопки',theme.label||'#FFFFFF',theme.action||theme.red||'#CA0F3E'],['Основной текст',theme.ink||'#171F29',theme.bg||'#FFFFFF'],['Подвал',theme.foot||'#FFFFFF',theme.bottom||'#171F29']]){
+  const a=luminance(fg),b=luminance(bg),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05)
+  const sample=document.createElement('div')
+  sample.style.cssText='padding:10px;border-radius:8px;margin:6px 0;color:'+fg+';background:'+bg
+  sample.textContent=name+' · '+ratio.toFixed(1)+' : 1'
+  root.append(sample)
+  if(ratio<4.5){const warn=document.createElement('strong');warn.textContent=name+' — слабый контраст';root.append(warn)}
+ }
 }
 function blocks(){
  const root=$('cards');root.replaceChildren()
@@ -197,3 +210,14 @@ try{
  panel();draw();size();say('Выберите элемент на странице')
  $('undo').disabled=$('redo').disabled=true
 }catch(e){say('Не удалось открыть студию. '+e.message);$('send').disabled=true}
+
+$('copy').onclick=async()=>{
+ try{
+  check(state)
+  const live=await (await fetch('https://api.github.com/repos/aderpil21-source/academia-hotel/contents/assets/studio.json?ref=main',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)})).json()
+  const data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(live.content),c=>c.charCodeAt(0))))
+  if(json(data)!==json(base))throw Error('Другой редактор уже обновил сайт. Сохраните копию и обновите страницу.')
+  await navigator.clipboard.writeText(json(state))
+  $('result').textContent='Настройки скопированы. Откройте файл в GitHub.'
+ }catch(e){$('result').textContent=e.message}
+}
