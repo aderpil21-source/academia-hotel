@@ -1,11 +1,12 @@
 import {buildDesign} from "./design-build.mjs"
+import {validate} from "../assets/news.mjs"
 import {publish} from "./news-build.mjs";
 import {cp, mkdir, readdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {resolve, join, relative, isAbsolute} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 // Only this allowlist is published. Server code, credentials and database files stay private.
-export async function buildSite(source = '.', destination = 'site') {
+export async function buildSite(source = '.', destination = 'site', newsroom = false) {
   const root = resolve(source);
   const output = resolve(destination);
   const child = relative(root, output);
@@ -31,9 +32,25 @@ export async function buildSite(source = '.', destination = 'site') {
   const data = JSON.parse(snapshot);
   if (!Array.isArray(data.own) || !Array.isArray(data.external)) throw new Error('Invalid public review export');
   await writeFile(join(output, 'assets/published-reviews.json'), snapshot);
-  if ((await readdir(output)).includes("news.html")) await publish(output);
+  if ((await readdir(output)).includes("news.html")) {
+    if (newsroom) {
+      try {
+        const response = await fetch('https://academia-hotel-studio.aderpil21.workers.dev/feed', {
+          redirect: 'error', signal: AbortSignal.timeout(8000)
+        });
+        if (!response.ok) throw Error('Newsroom unavailable');
+        const posts = validate(await response.json());
+        if (posts.some(a => typeof a.date !== 'string' || typeof a.cover !== 'string')) throw Error('Invalid news');
+        await writeFile(join(output, 'assets/news.json'), JSON.stringify(posts, null, 2));
+        console.log('Published newsroom snapshot', posts.length);
+      } catch {
+        console.warn('Using bundled news snapshot');
+      }
+    }
+    await publish(output);
+  }
   if ((await readdir(output)).includes("index.html") && (await readdir(join(output,"assets"))).includes("studio.json")) await buildDesign(output);
   console.log('Public site built with same-origin review snapshot');
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await buildSite();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await buildSite('.', 'site', true);
