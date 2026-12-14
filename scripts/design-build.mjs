@@ -1,6 +1,6 @@
 import {readFile,writeFile,readdir} from 'node:fs/promises'
 import {design,pages} from '../assets/design.mjs'
-export async function buildDesign(dir){
+export async function buildDesign(dir,privatePreview=false){
  const config=JSON.parse(await readFile(dir+'/assets/studio.json','utf8')),sources={}
  for(const file of await readdir(dir)){
   const name=file.replace(/\.html$/,'')
@@ -9,5 +9,5 @@ export async function buildDesign(dir){
   if(Object.hasOwn(pages,name))sources[name]=src
   await writeFile(path,design(src,config,name))
  }
- await writeFile(dir+'/assets/studio-pages.json',JSON.stringify(sources))
+ if(privatePreview)await writeFile(dir+'/assets/studio-pages.json',JSON.stringify(sources))
 }

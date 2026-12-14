@@ -172,18 +172,16 @@ $('send').onclick=()=>{
  $('publish').showModal()
 }
 $('cancel').onclick=()=>$('publish').close()
-$('publish').onclose=()=>$('key').value=''
+
 $('confirm').onclick=async()=>{
- const token=$('key').value.trim(),result=$('result')
- $('key').value=''
- if(!token){result.textContent='Введите ключ GitHub';return}
+ const result=$('result')
  $('confirm').disabled=true;$('cancel').disabled=true
  const outgoing=structuredClone(state)
  try{
   check(outgoing)
-  const api='https://api.github.com/repos/aderpil21-source/academia-hotel/contents/assets/studio.json'
+  const api='/control/studio'
   async function request(url,options={}){
-   const r=await fetch(url,{headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000),...options})
+   const r=await fetch(url,{headers:{'Content-Type':'application/json'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000),...options})
    if(!r.ok)throw Error('GitHub '+r.status+'. Проверьте права и версию сайта.')
    return r.json()
   }
@@ -211,13 +209,3 @@ try{
  $('undo').disabled=$('redo').disabled=true
 }catch(e){say('Не удалось открыть студию. '+e.message);$('send').disabled=true}
 
-$('copy').onclick=async()=>{
- try{
-  check(state)
-  const live=await (await fetch('https://api.github.com/repos/aderpil21-source/academia-hotel/contents/assets/studio.json?ref=main',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)})).json()
-  const data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(live.content),c=>c.charCodeAt(0))))
-  if(json(data)!==json(base))throw Error('Другой редактор уже обновил сайт. Сохраните копию и обновите страницу.')
-  await navigator.clipboard.writeText(json(state))
-  $('result').textContent='Настройки скопированы. Откройте файл в GitHub.'
- }catch(e){$('result').textContent=e.message}
-}

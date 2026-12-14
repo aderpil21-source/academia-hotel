@@ -56,8 +56,8 @@ jobs:
           node scripts/build-yandex-site.mjs
           node scripts/build-site.mjs
           test -s site/assets/news.json
-          test -s site/assets/editor.mjs
-          for page in index about rooms booking single-room double-room comfort-room services offers guests news editor studio contacts gallery feedback feedback-qr; do
+          for f in studio.html editor.html assets/editor.mjs assets/studio.mjs assets/studio-pages.json; do test ! -e "site/$f" || exit 1; done
+          for page in index about rooms booking single-room double-room comfort-room services offers guests news contacts gallery feedback feedback-qr; do
             test -s "site/${page}.html" || { echo "Missing page: ${page}.html"; exit 1; }
           done
           for number in $(seq -w 1 44); do
@@ -82,7 +82,7 @@ jobs:
         env:
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
-          for page in index about rooms booking single-room double-room comfort-room services offers guests news editor studio contacts gallery feedback feedback-qr; do
+          for page in index about rooms booking single-room double-room comfort-room services offers guests news contacts gallery feedback feedback-qr; do
             url="${PAGES_URL%/}/${page}.html?verify=${GITHUB_RUN_ID}"
             curl --fail --silent --show-error --location --retry 5 --retry-delay 3 --retry-all-errors \
               --max-time 15 --output /dev/null "$url"

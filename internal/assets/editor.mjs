@@ -70,19 +70,17 @@ $('download').onclick=()=>{
  l.href=URL.createObjectURL(new Blob([[a.title,a.lead,a.body,a.author].join('\n\n')],{type:'text/plain;charset=utf-8'}))
  l.download='article.txt';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),1000)
 }
-const api='https://api.github.com/repos/aderpil21-source/academia-hotel/contents/assets/news.json'
+const api='/control/news'
 async function save(remove){
  if(editing)return
- const token=$('key').value.trim()
- if(!token)return status('Введите ключ GitHub для публикации')
  const id=current,a=read()
  if(!confirm(remove?'Убрать статью с сайта? Локальная копия останется в архиве.':'Отправить статью на сайт?'))return
  editing=true
- $('key').value=''
+
  document.querySelector('.layout').inert=true
  try{
   status('Проверяю актуальную версию…')
-  const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'}
+  const headers={'Content-Type':'application/json'}
   const request=async(url,params={})=>{
    const res=await fetch(url,{headers,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000),...params})
    if(!res.ok)throw Error(res.status===409?'Версия изменилась. Обновите страницу.':'GitHub '+res.status+'. Проверьте права ключа и состояние репозитория.')

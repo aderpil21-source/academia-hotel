@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 export async function verifyPublicSite(base = 'https://ranepa-hotel.ru/', request = fetch) {
   const origin = new URL(base);
   assert.equal(origin.protocol, 'https:', 'Public monitoring requires HTTPS');
-  const paths = ['index.html', 'about.html', 'rooms.html', 'booking.html', 'single-room.html', 'double-room.html', 'comfort-room.html', 'services.html', 'offers.html', 'guests.html', 'news.html', 'contacts.html', 'gallery.html', 'feedback.html', 'feedback-qr.html', 'editor.html', 'robots.txt', 'sitemap.xml', 'assets/published-reviews.json'];
+  const paths = ['index.html', 'about.html', 'rooms.html', 'booking.html', 'single-room.html', 'double-room.html', 'comfort-room.html', 'services.html', 'offers.html', 'guests.html', 'news.html', 'contacts.html', 'gallery.html', 'feedback.html', 'feedback-qr.html', 'robots.txt', 'sitemap.xml', 'assets/published-reviews.json'];
   const failures = [];
   for (const path of paths) {
     try {
@@ -26,6 +26,10 @@ export async function verifyPublicSite(base = 'https://ranepa-hotel.ru/', reques
         assert.ok(Array.isArray(snapshot.own) && Array.isArray(snapshot.external), 'Invalid review snapshot');
       }
     } catch (error) { failures.push(path + ': ' + error.message); }
+  }
+  for(const path of ['studio.html','editor.html','assets/studio.mjs','assets/editor.mjs','assets/studio-pages.json']){
+    const response=await request(new URL(path,origin),{redirect:'error',signal:AbortSignal.timeout(8000)})
+    if(![403,404,410].includes(response.status))failures.push('Unexpected admin response: '+path)
   }
   assert.equal(failures.length, 0, failures.join('\n'));
   return paths.length;
