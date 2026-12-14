@@ -162,7 +162,7 @@ try {
     const el=id=>document.getElementById(id)
     const wait=async fn=>{for(let i=0;i<60;i++){if(fn())return true;await new Promise(r=>setTimeout(r,50))}return false}
     const doc=()=>el('preview').contentDocument
-    if(!await wait(()=>doc()?.querySelector('h1[data-edit]')))return 'template: '+el('status').textContent
+    if(!await wait(()=>doc()?.querySelector('html[data-editor-ready] h1[data-edit]')))return 'template: '+el('status').textContent
     doc().querySelector('h1').click()
     const area=el('fields').querySelector('textarea')
     if(!area)return 'selection'

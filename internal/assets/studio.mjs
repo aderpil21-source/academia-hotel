@@ -59,6 +59,7 @@ frame.onload=()=>{
   d.querySelector('[data-active]')?.removeAttribute('data-active')
   node.setAttribute('data-active','');selected=node.dataset.edit;tab='edit';panel()
  })
+ d.documentElement.dataset.editorReady='yes'
 }
 function btn(root,label,fn){
  const b=document.createElement('button');b.textContent=label;b.onclick=fn;root.append(b);return b
