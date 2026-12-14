@@ -43,6 +43,18 @@ test('owner grants a revocable newsroom password, no access to site or accounts'
  const range=await worker.fetch(new Request(origin+'/media/'+id,{headers:{Range:'bytes=0-2'}}),env)
  assert.equal(range.status,206)
  assert.deepEqual([...new Uint8Array(await range.arrayBuffer())],[255,216,255])
+ const size=524288+42
+ const video=await (await call('/upload?size='+size+'&type=video%2Fmp4',undefined,'POST')).json()
+ const first=Buffer.alloc(524288,1)
+ first.write('ftypisom',4)
+ const url='/upload/'+video.id+'?offset='
+ assert.equal((await call(url+'0',first,'PUT')).status,204)
+ assert.equal((await call('/media/'+video.id)).status,404)
+ assert.equal((await call(url+'0',first,'PUT')).status,409)
+ assert.equal((await call(url+'524288',Buffer.alloc(42,2),'PUT')).status,204)
+ const part=await worker.fetch(new Request(origin+'/media/'+video.id,{headers:{cookie,Range:'bytes=524286-524289'}}),env)
+ assert.equal(part.status,206)
+ assert.deepEqual([...new Uint8Array(await part.arrayBuffer())],[1,1,2,2])
  const staff=cookie
  cookie=owner
  await call('/team/revoke','id='+data.get('users')[0].id)

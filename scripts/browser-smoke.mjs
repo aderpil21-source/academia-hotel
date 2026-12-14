@@ -136,6 +136,8 @@ try {
     let saved
     window.confirm=()=>true
     window.fetch=async(url,params)=> {
+      if(url.startsWith('/upload?'))return Response.json({id:crypto.randomUUID(),step:524288})
+      if(url.startsWith('/upload/'))return new Response(null,{status:204})
       if(params.method==='PUT')saved=JSON.parse(params.body)
       return Response.json({sha:'before',content})
     }
@@ -148,6 +150,17 @@ try {
     sel.removeAllRanges();sel.addRange(range)
     el('bar').children[2].click()
     if(!el('rich').querySelector('b,strong'))return 'bold not applied'
+    const canvas=document.createElement('canvas')
+    canvas.width=200;canvas.height=120
+    const pic=await new Promise(resolve=>canvas.toBlob(resolve))
+    const dt=new DataTransfer()
+    dt.items.add(new File([pic],'example.png',{type:'image/png'}))
+    dt.items.add(new File([new Uint8Array(600000)],'example.mp4',{type:'video/mp4'}))
+    el('files').files=dt.files
+    await el('files').onchange({target:el('files')})
+    if(el('slides').children.length!==2)return el('progress').textContent
+    el('slides').querySelectorAll('button')[1].click()
+    if(!el('slides').firstChild.querySelector('video'))return 'slide order'
     el('title').value='Проверка редактора'
     el('title').dispatchEvent(new Event('input',{bubbles:true}))
     el('checkpoint').click()
@@ -156,6 +169,7 @@ try {
     if(el('title').value!=='Проверка редактора')return 'restore'
     el('preview').click()
     if(!el('modal').open||!el('view').textContent.includes('Проверка редактора'))return 'preview'
+    if(!el('view').querySelector('[data-album] video')||!el('view').querySelector('[data-album] img'))return 'mixed preview'
     el('close').click()
 
     el('publish').click()
