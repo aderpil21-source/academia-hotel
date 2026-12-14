@@ -25,6 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
+      - run: node --input-type=module -e "import {buildDesign} from './scripts/design-build.mjs'; await buildDesign('.')"
       - run: docker compose up --build --wait --wait-timeout 60
       - run: node scripts/http-smoke.mjs
         env:

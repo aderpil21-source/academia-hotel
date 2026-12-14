@@ -1,0 +1,199 @@
+import {design,pages,roles,groups,palette,photos} from './design.mjs'
+if(top!==self){document.body.replaceChildren();throw Error('Frame blocked')}
+const $=id=>document.getElementById(id),frame=$('preview'),key='studio-1'
+const say=s=>$('status').textContent=s
+const json=JSON.stringify, empty=()=>({pages:{},theme:{}})
+const get=async f=>{const r=await fetch('assets/'+f+'.json',{cache:'no-store'});if(!r.ok)throw Error('Нет файла '+f);return r.json()}
+let sources,base,state,selected='',tab='edit',clean=false,timer,scroll=0
+const undo=[],redo=[]
+const page=()=>$('page').value
+const local=()=>state.pages[page()]??={}
+const colorSet=()=>$('scope').value==='all'?state.theme:(local().theme??={})
+function opt(el,items){for(const [v,t] of Object.entries(items))el.add(new Option(t,v))}
+opt($('page'),pages);opt($('role'),roles)
+function check(data){
+ if(!data?.pages||!data.theme||Object.keys(data).some(k=>!['pages','theme'].includes(k))||Object.keys(data.pages).some(k=>!Object.hasOwn(pages,k))||new TextEncoder().encode(json(data)).length>600000)throw Error('Проверьте размер и формат копии')
+ for(const [name,src] of Object.entries(sources))design(src,data,name)
+ return data
+}
+function remember(){
+ try{localStorage.setItem(key,json({base,state}));say('Черновик сохранён на устройстве')}catch{say('Не удалось сохранить. Скачайте копию.')}
+ $('undo').disabled=!undo.length;$('redo').disabled=!redo.length
+}
+function change(fn,refresh=false){
+ const before=json(state)
+ fn()
+ if(before===json(state))return
+ undo.push(before);if(undo.length>60)undo.shift()
+ redo.length=0;remember()
+ clearTimeout(timer);timer=setTimeout(draw,120)
+ if(refresh)panel()
+}
+function historyStep(from,to){
+ if(!from.length)return
+ to.push(json(state));state=JSON.parse(from.pop());selected='';remember();panel();draw()
+}
+$('undo').onclick=()=>historyStep(undo,redo)
+$('redo').onclick=()=>historyStep(redo,undo)
+function size(){
+ const box=frame.parentElement,w=Number($('width').value)||box.clientWidth,k=Math.min(1,box.clientWidth/w)
+ frame.style.cssText='width:'+w+'px;height:'+box.clientHeight/k+'px;transform:scale('+k+');margin-left:'+Math.max(0,(box.clientWidth-w*k)/2)+'px'
+}
+new ResizeObserver(size).observe(frame.parentElement)
+$('width').onchange=size
+function draw(){
+ if(!sources)return
+ const html=design(sources[page()],state,page(),true)
+ frame.srcdoc=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace('</head>','<style>html{scroll-behavior:auto!important}'+(clean?'':'[data-edit]{cursor:pointer}[data-edit]:hover,[data-active]{outline:2px solid #ca0f3e;outline-offset:3px}')+'</style></head>')
+}
+frame.onload=()=>{
+ const d=frame.contentDocument
+ if(!d||!sources)return
+ d.querySelector('[data-edit="'+selected+'"]')?.setAttribute('data-active','')
+ frame.contentWindow.scrollTo(0,scroll)
+ frame.contentWindow.onscroll=()=>scroll=frame.contentWindow.scrollY
+ d.addEventListener('click',e=>{
+  e.preventDefault()
+  const node=e.target.closest('[data-edit]')
+  if(clean||!node)return
+  d.querySelector('[data-active]')?.removeAttribute('data-active')
+  node.setAttribute('data-active','');selected=node.dataset.edit;tab='edit';panel()
+ })
+}
+function btn(root,label,fn){
+ const b=document.createElement('button');b.textContent=label;b.onclick=fn;root.append(b);return b
+}
+function field(root,label,value,fn,options,rows=0){
+ const l=document.createElement('label'),el=document.createElement(options?'select':rows?'textarea':'input')
+ l.textContent=label;l.append(el);root.append(l)
+ if(options)opt(el,options)
+ if(rows)el.rows=rows
+ el.value=value||''
+ el.oninput=()=>change(()=>fn(el.value),!!options)
+ return el
+}
+const colors={'':'Исходный',...Object.fromEntries(palette.map(c=>[c,c]))}
+const images={'':'Исходное фото',...Object.fromEntries(photos.map((s,i)=>[s,['Фасад','Одноместный','Двухместный','Повышенный комфорт'][i]||'Галерея · '+(i-3)]))}
+function photo(root,value,fn){
+ field(root,'Фотография',value,fn,images)
+ if(value){const img=document.createElement('img');img.src='assets/'+value;img.alt='Выбранная фотография';root.append(img)}
+}
+function edit(){
+ const root=$('fields');root.replaceChildren()
+ const node=frame.contentDocument?.querySelector('[data-edit="'+selected+'"]')
+ if(!node)return
+ const id=selected, data=local().items?.[id]||{}
+ const set=k=>v=>{const items=local().items??={};(items[id]??={})[k]=v}
+ if(node.tagName==='IMG'){
+  photo(root,data.photo,set('photo'));field(root,'Описание фото',data.alt??node.alt,set('alt'))
+ }else{
+  field(root,'Текст',data.text??node.innerText,set('text'),null,5)
+  if(node.tagName==='A')field(root,'Переход',data.link,set('link'),{'':'Исходная ссылка',...pages})
+  field(root,'Цвет текста',data.fg,set('fg'),colors);field(root,'Фон элемента',data.bg,set('bg'),colors)
+ }
+ btn(root,'Вернуть исходный элемент',()=>{change(()=>{if(local().items)delete local().items[id]});selected='';panel()})
+}
+function swatches(){
+ const root=$('palette');root.replaceChildren()
+ const k=$('role').value
+ for(const [label,values] of Object.entries(groups)){
+  const p=document.createElement('p');p.textContent=label;root.append(p)
+  for(const hex of values){
+   const c='#'+hex,b=btn(root,'',()=>change(()=>colorSet()[k]=c,true))
+   b.className='chip';b.style.background=c;b.title=c;b.setAttribute('aria-label',c);b.setAttribute('aria-pressed',String(colorSet()[k]===c))
+  }
+ }
+ const p=document.createElement('p');p.textContent=colorSet()[k]||'Исходный цвет';root.append(p)
+}
+function blocks(){
+ const root=$('cards');root.replaceChildren()
+ const list=local().blocks||[]
+ list.forEach((b,i)=>{
+  const box=document.createElement('details'),s=document.createElement('summary')
+  s.textContent=(i+1)+'. '+(b.title||'Новый блок');box.append(s);box.open=i===list.length-1||i===Number(root.dataset.open);root.append(box)
+  box.ontoggle=()=>{if(box.open)root.dataset.open=i}
+  for(const [k,t] of [['title','Заголовок'],['text','Текст'],['label','Текст кнопки'],['alt','Описание фото']])field(box,t,b[k],v=>{b[k]=v;if(k==='title')s.textContent=(i+1)+'. '+v},null,k==='text'?4:0)
+  field(box,'Ссылка',b.link,v=>b.link=v,{'':'Без кнопки',...pages})
+  photo(box,b.photo,v=>b.photo=v)
+  for(const [k,t] of [['ink','Текст'],['paper','Фон']])field(box,t,b.theme?.[k],v=>{if(v)b.theme[k]=v;else delete b.theme[k]},colors)
+  for(const [delta,t] of [[-1,'↑'],[1,'↓']])btn(box,t,()=>change(()=>list.splice(i+delta,0,...list.splice(i,1)),true)).disabled=!list[i+delta]
+  btn(box,'Копия',()=>change(()=>list.splice(i+1,0,structuredClone(b)),true))
+  btn(box,'Удалить',()=>change(()=>list.splice(i,1),true))
+ })
+}
+function panel(){
+ for(const b of document.querySelectorAll('[data-tab]')){
+  $(b.dataset.tab).hidden=b.dataset.tab!==tab;b.classList.toggle('active',b.dataset.tab===tab)
+ }
+ if(tab==='edit')edit()
+ if(tab==='colors')swatches()
+ if(tab==='blocks')blocks()
+ if(tab==='seo'){
+  const root=$('meta');root.replaceChildren()
+  const doc=new DOMParser().parseFromString(sources[page()],'text/html')
+  field(root,'Заголовок',local().title??doc.title,v=>local().title=v,null,3)
+  field(root,'Описание',local().desc??doc.querySelector('meta[name=description]')?.content,v=>local().desc=v,null,6)
+ }
+}
+$('tabs').onclick=e=>{if(e.target.dataset.tab){tab=e.target.dataset.tab;panel()}}
+$('page').onchange=()=>{scroll=0;selected='';panel();draw()}
+$('role').onchange=$('scope').onchange=swatches
+$('resetColor').onclick=()=>change(()=>delete colorSet()[$('role').value],true)
+$('add').onclick=()=>change(()=>(local().blocks??=[]).push({title:'Новый блок',theme:{}}),true)
+$('mode').onclick=()=>{clean=!clean;$('mode').textContent=clean?'Вернуться к правкам':'Посмотреть без выделения';draw()}
+$('backup').onclick=()=>{
+ const a=document.createElement('a');a.download='academia-design.json';a.href=URL.createObjectURL(new Blob([json(state)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+$('restore').onchange=async e=>{
+ try{const file=e.target.files[0];if(!file||file.size>600000)throw Error()
+ const data=check(JSON.parse(await file.text()));change(()=>state=data,true)
+ }catch{say('Не удалось прочитать копию')}finally{e.target.value=''}
+}
+for(const [id,fn] of [['clear',()=>delete state.pages[page()]],['discard',()=>state=structuredClone(base)],['factory',()=>state=empty()]]){
+ $(id).onclick=()=>{if(confirm('Изменить черновик? Отменить можно кнопкой «Назад».')){selected='';change(fn,true)}}
+}
+$('send').onclick=()=>{
+ $('result').textContent=''
+ $('confirm').disabled=false
+ $('changes').textContent='Общая палитра: '+Object.keys(state.theme).length+' настроек. Страницы с настройками: '+(Object.keys(state.pages).map(k=>pages[k]).join(', ')||'нет')+'.'
+ $('publish').showModal()
+}
+$('cancel').onclick=()=>$('publish').close()
+$('publish').onclose=()=>$('key').value=''
+$('confirm').onclick=async()=>{
+ const token=$('key').value.trim(),result=$('result')
+ $('key').value=''
+ if(!token){result.textContent='Введите ключ GitHub';return}
+ $('confirm').disabled=true;$('cancel').disabled=true
+ const outgoing=structuredClone(state)
+ try{
+  check(outgoing)
+  const api='https://api.github.com/repos/aderpil21-source/academia-hotel/contents/assets/studio.json'
+  async function request(url,options={}){
+   const r=await fetch(url,{headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000),...options})
+   if(!r.ok)throw Error('GitHub '+r.status+'. Проверьте права и версию сайта.')
+   return r.json()
+  }
+  result.textContent='Сверяем версии…'
+  const f=await request(api+'?ref=main')
+  const live=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content),c=>c.charCodeAt(0))))
+  if(json(base)!==json(live))throw Error('На сайте есть более свежие правки. Скачайте свою копию перед обновлением.')
+  let binary=''
+  for(const byte of new TextEncoder().encode(json(outgoing)))binary+=String.fromCharCode(byte)
+  await request(api,{method:'PUT',body:json({message:'Publish hotel studio changes',sha:f.sha,branch:'main',content:btoa(binary)})})
+  base=outgoing;remember();result.textContent='Правки отправлены. Проверьте завершение сборки.'
+ }catch(e){result.textContent=e.message;$('confirm').disabled=false}finally{$('cancel').disabled=false}
+}
+try{
+ ;[sources,base]=await Promise.all([get('studio-pages'),get('studio')])
+ const draft=JSON.parse(localStorage.getItem(key)||'null')
+ if(draft&&json(draft.base)!==json(base)&&json(draft.state)!==json(draft.base)){
+  localStorage.setItem(key+'-old',json(draft.state))
+  btn($('edit'),'Скачать предыдущую версию',()=>{
+   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([localStorage.getItem(key+'-old')]));a.download='old.json';a.click()
+  })
+ }
+ state=check(draft&&json(draft.base)===json(base)?draft.state:structuredClone(base))
+ panel();draw();size();say('Выберите элемент на странице')
+ $('undo').disabled=$('redo').disabled=true
+}catch(e){say('Не удалось открыть студию. '+e.message);$('send').disabled=true}

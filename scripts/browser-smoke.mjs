@@ -144,6 +144,31 @@ try {
   })()`})
   assert.equal(editor.result.value,'ok',editor.exceptionDetails?.exception?.description)
   console.log('News editor preview and simulated publication passed')
+  await openPage('/studio.html','#page option')
+  const studio=await command('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{
+    const el=id=>document.getElementById(id)
+    const wait=async fn=>{for(let i=0;i<60;i++){if(fn())return true;await new Promise(r=>setTimeout(r,50))}return false}
+    const doc=()=>el('preview').contentDocument
+    if(!await wait(()=>doc()?.querySelector('h1[data-edit]')))return 'template: '+el('status').textContent
+    doc().querySelector('h1').click()
+    const area=el('fields').querySelector('textarea')
+    if(!area)return 'selection'
+    area.value='Новый заголовок'
+    area.dispatchEvent(new Event('input'))
+    if(!await wait(()=>doc()?.querySelector('h1')?.textContent==='Новый заголовок'))return 'heading'
+    document.querySelector('[data-tab=colors]').click()
+    if(document.querySelectorAll('.chip').length!==25)return 'palette'
+    document.querySelectorAll('.chip')[1].click()
+    if(!await wait(()=>doc()?.head.innerHTML.includes('--navy:#CA0F3E')))return 'color'
+    el('undo').click()
+    if(!await wait(()=>doc()?.head&&!doc().head.innerHTML.includes('--navy:#CA0F3E')))return 'undo'
+    document.querySelector('[data-tab=blocks]').click()
+    el('add').click()
+    if(!await wait(()=>doc()?.body?.textContent.includes('Новый блок')))return 'block'
+    return 'ok'
+  })()`})
+  assert.equal(studio.result.value,'ok',studio.exceptionDetails?.exception?.description)
+  console.log('Studio visual editing, brand palette, undo and blocks passed')
 } finally {
   socket.close();
 }
