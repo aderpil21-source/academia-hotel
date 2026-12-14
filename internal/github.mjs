@@ -138,9 +138,9 @@ export default {async fetch(req,env){
  }
  if(!id&&p==='/editor.html')return login('Войдите для доступа к новостям',401)
  if(id?.startsWith('n')){
- if(!['/','/editor.html','/session','/logout','/control/news','/assets/news.json','/assets/news.mjs','/assets/editor.mjs','/assets/news-album-v1.mjs','/assets/editor-album-v1.mjs','/assets/session.mjs','/assets/site.css'].includes(p)&&!/^\/assets\/gallery\/\d\d\.webp$/.test(p))return page(403)
+ if(!['/','/editor.html','/session','/logout','/control/news','/space','/assets/news.json','/assets/news.mjs','/assets/editor.mjs','/assets/news-album-v2.mjs','/assets/editor-album-v2.mjs','/assets/news-album-v1.mjs','/assets/editor-album-v1.mjs','/assets/session.mjs','/assets/site.css'].includes(p)&&!/^\/assets\/gallery\/\d\d\.webp$/.test(p))return page(403)
  const editor=id.slice(1)
- if(['/logout','/control/news','/assets/news.json'].includes(p))return newsroom(p,editor,write?await req.text():p==='/logout'?'':undefined)
+ if(['/logout','/control/news','/space','/assets/news.json'].includes(p))return newsroom(p,editor,write?await req.text():p==='/logout'?'':undefined)
  const ok=await newsroom('/session',editor)
  if(ok.status!==204)return ok
  if(p==='/session')return new Response(null,{status:204,headers:{'Cache-Control':'no-store'}})
@@ -159,7 +159,7 @@ export default {async fetch(req,env){
  return new Response(null,{status:303,headers:h})
  }
  if(post||check.status!==204)return check
- if(account||p==='/team'||p==='/control/news'||p==='/assets/news.json')return newsroom(p,'',write||account?await req.text():undefined)
+ if(account||p==='/team'||p==='/space'||p==='/control/news'||p==='/assets/news.json')return newsroom(p,'',write||account?await req.text():undefined)
  if(p==='/studio.html'||p==='/'||p==='/editor.html'){
  const r=await serve(req,{ASSETS:env.ASSETS},{role:'owner'})
  if(!r.ok)return r

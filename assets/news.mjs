@@ -1,3 +1,13 @@
+export const sizes=[12,14,16,18,20,24,28,32,36]
+export function safeLink(raw){
+ if(typeof raw!=='string'||raw.length>2048||/[\s\\\u0000-\u001f\u007f]|%0[ad]/i.test(raw))return ''
+ if(/^tel:\+?[0-9()-]{5,24}$/i.test(raw)||/^mailto:[^@?<>]+@[^@?<>]+\.[^@?<>]+$/i.test(raw))return raw
+ if(!/^(https?:\/\/[^/]|\/(?!\/)|#)/i.test(raw))return ''
+ try{
+  const url=new URL(raw,'https://ranepa-hotel.ru/')
+  return ['https:','http:'].includes(url.protocol)&&!url.username&&!url.password?url.href:''
+ }catch{return ''}
+}
 export const links=['','guests.html#city','guests.html#faq','offers.html#business','offers.html','rooms.html','booking.html','services.html','gallery.html','contacts.html']
 export const fields={title:120,category:40,lead:300,body:20000,button:60,alt:150,seo:160,author:70}
 export function validate(list){
@@ -14,7 +24,7 @@ export function validate(list){
    if(!Array.isArray(a.blocks)||a.blocks.length>600)throw Error('Слишком много абзацев')
    for(const b of a.blocks){
     if(typeof b.tag!=='string'||!['p','h2','blockquote','ul','ol'].includes(b.tag)||!Array.isArray(b.runs)||Object.keys(b).some(k=>!['runs','tag'].includes(k)))throw Error('Проверьте абзац')
-    for(const run of b.runs)if(!Array.isArray(run)||run.length!==2||typeof run[0]!=='string'||!Number.isInteger(run[1])||run[1]<0||run[1]>7)throw Error('Проверьте выделение')
+    for(const run of b.runs)if(!Array.isArray(run)||![2,4].includes(run.length)||run.length===4&&((run[2]!==''&&!safeLink(run[2]))||(run[3]!==0&&!sizes.includes(run[3])))||typeof run[0]!=='string'||!Number.isInteger(run[1])||run[1]<0||run[1]>7)throw Error('Проверьте выделение')
    }
    if(plain(a.blocks)!==a.body)throw Error('Текст изменился. Обновите редактор')
   }
@@ -48,9 +58,12 @@ export function format(blocks){
   const next=tag==='ol'||tag==='ul'?tag:''
   if(list!==next){if(list)out+='</'+list+'>';if(next)out+='<'+next+'>';list=next}
   const el=next?'li':(['p','h2','blockquote'].includes(tag)?tag:'p')
-  out+='<'+el+'>'+ (runs.map(([s,flags])=>{
+  out+='<'+el+'>'+ (runs.map(([s,flags,href,size])=>{
    let text=escape(s).replaceAll('\n','<br>')
    for(const [bit,t] of [[1,'b'],[2,'i'],[4,'u']])if(flags&bit)text='<'+t+'>'+text+'</'+t+'>'
+   if(sizes.includes(size))text='<span style="font-size:'+size+'px">'+text+'</span>'
+   const url=safeLink(href)
+   if(url)text='<a href="'+escape(url)+'" target="_blank" rel="noopener noreferrer" style="color:#a00f33;text-decoration:underline;text-underline-offset:3px">'+text+'</a>'
    return text
   }).join('')||'<br>')+'</'+el+'>'
  }
@@ -58,7 +71,7 @@ export function format(blocks){
 }
 export const mediaURL=m=>'https://academia-hotel-studio.aderpil21.workers.dev/media/'+m.id
 function carousel(items){
- return '<div data-album role="region" aria-label="Галерея новости"><div style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:16px">'+items.map((m,i)=>{
+ return '<div data-album role="region" aria-label="Галерея новости"><div tabindex="0" aria-label="Слайды. Используйте стрелки влево и вправо" style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:16px">'+items.map((m,i)=>{
  const alt=escape(m.caption||'Слайд '+(i+1))
  const attrs=' src="'+mediaURL(m)+'" style="width:100%;height:clamp(210px,54vw,460px);object-fit:contain;display:block;background:#f3f5f8"'
  return '<figure style="min-width:100%;margin:0;scroll-snap-align:start">'+(m.kind==='photo'?'<img loading="lazy" alt="'+alt+'"'+attrs+'>':'<video controls playsinline preload="none" aria-label="'+alt+'"'+attrs+'></video>')+'<figcaption style="padding:10px 0">'+escape(m.caption)+'</figcaption></figure>'
@@ -71,8 +84,26 @@ export function activate(root){
   const index=()=>Math.round(track.scrollLeft/track.clientWidth)
   const move=d=>track.scrollTo({left:((index()+d+n)%n)*track.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
   album.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>move(i?1:-1))
+  track.onkeydown=e=>{
+   if(e.target!==track||!['ArrowLeft','ArrowRight'].includes(e.key))return
+   e.preventDefault();move(e.key==='ArrowLeft'?-1:1)
+  }
+  const dots=document.createElement('div')
+  dots.style.cssText='display:flex;justify-content:center;flex-wrap:wrap;margin-bottom:12px'
+  for(let i=0;i<n;i++){
+   const dot=document.createElement('button')
+   dot.type='button';dot.textContent='●';dot.setAttribute('aria-label','Перейти к слайду '+(i+1))
+   dot.style.cssText='width:32px;height:36px;border:none;background:transparent;cursor:pointer;font-size:16px;padding:0'
+   dot.onclick=()=>move(i-index());dots.append(dot)
+  }
+  album.append(dots)
+  const mark=at=>Array.from(dots.children).forEach((el,i)=>{
+   el.style.color=i===at?'#ca0f3e':'#838ca5'
+   el.setAttribute('aria-current',String(i===at))
+  })
+  mark(0)
   track.onscroll=()=>{
-   const at=index()
+   const at=index();mark(at)
    album.querySelector('span').textContent=(at+1)+' / '+n
    Array.from(track.children).forEach((item,i)=>{if(i!==at)item.querySelector('video')?.pause()})
   }

@@ -1,6 +1,6 @@
 import {review} from './session.mjs'
 if(window.top!==window.self){document.body.replaceChildren();throw Error("Frame blocked")}
-import {plain,format,mediaURL,activate,validate,links,render,ordered} from './news.mjs'
+import {sizes,safeLink,plain,format,mediaURL,activate,validate,links,render,ordered} from './news.mjs'
 const $=id=>document.getElementById(id)
 const form=$('article'), fields=form.elements, storage='hotel-news-v1'+(document.documentElement.dataset.editor||'')
 const status=s=>$('status').textContent=s
@@ -14,11 +14,11 @@ const rich=$('rich')
 function readBlocks(){
  const blocks=[]
  let block
- function visit(el,flags=0){
+ function visit(el,flags=0,href="",size=0){
   if(el.nodeType===3||el.nodeName==='BR'){
    const s=el.nodeType===3?el.data:'\n'
    if(!block){block={tag:'p',runs:[]};blocks.push(block)}
-   if(s)block.runs.push([s,flags])
+   if(s)block.runs.push(href||size?[s,flags,href,size]:[s,flags])
    return
   }
   const tag=el.nodeName
@@ -30,7 +30,10 @@ function readBlocks(){
   if(tag==='B'||tag==='STRONG'||Number(el.style?.fontWeight)>=600)flags|=1
   if(tag==='I'||tag==='EM'||el.style?.fontStyle==='italic')flags|=2
   if(tag==='U'||el.style?.textDecoration?.includes('underline'))flags|=4
-  for(const child of el.childNodes)visit(child,flags)
+  if(tag==='A')href=safeLink(el.getAttribute('href'))
+  const px=parseFloat(el.style?.fontSize)
+  if(sizes.includes(px))size=px
+  for(const child of el.childNodes)visit(child,flags,href,size)
   if(para)block=null
  }
  for(const child of rich.childNodes)visit(child)
@@ -55,6 +58,88 @@ for(const [label,cmd,arg] of [['Текст','formatBlock','p'],['Подзаго�
  b.onmousedown=e=>e.preventDefault()
  $('bar').append(b)
 }
+let savedRange
+function remember(){
+ const s=getSelection()
+ if(s.rangeCount&&rich.contains(s.getRangeAt(0).commonAncestorContainer))savedRange=s.getRangeAt(0).cloneRange()
+}
+document.addEventListener('selectionchange',remember)
+function restore(){
+ if(!savedRange||!rich.contains(savedRange.commonAncestorContainer))return false
+ const range=savedRange.cloneRange()
+ rich.focus()
+ const s=getSelection()
+ s.removeAllRanges();s.addRange(range)
+ return true
+}
+function selectedLink(){
+ const node=savedRange?.startContainer
+ const a=(node?.nodeType===3?node.parentElement:node)?.closest('a')
+ return a&&rich.contains(a)&&a.contains(savedRange.endContainer)?a:null
+}
+const box=$('addressBox'),address=$('address')
+function linkDialog(){
+ remember()
+ const a=selectedLink()
+ if(!savedRange||!rich.contains(savedRange.commonAncestorContainer)||!a&&!savedRange.toString().trim()){
+  status('Сначала выделите слова в тексте статьи');return
+ }
+ address.value=a?.getAttribute('href')||''
+ $('addressError').textContent=''
+ box.showModal();address.focus();address.select()
+}
+const insert=button('Ссылка',linkDialog)
+insert.title='Ссылка на выделенные слова · Ctrl+K'
+insert.onmousedown=e=>e.preventDefault()
+const font=document.createElement('select')
+font.setAttribute('aria-label','Размер выделенного текста')
+font.add(new Option('Размер',''))
+for(const n of sizes)font.add(new Option(n+' px',n))
+font.oninput=e=>e.stopPropagation()
+font.onchange=()=>{
+ const px=Number(font.value);font.value=''
+ if(!sizes.includes(px))return
+ if(!restore()||!getSelection().toString().trim()){status('Сначала выделите текст');return}
+ document.execCommand('styleWithCSS',false,false)
+ document.execCommand('fontSize',false,'7')
+ rich.querySelectorAll('font[size="7"]').forEach(el=>{
+  el.removeAttribute('size');el.style.fontSize=px+'px'
+ })
+ remember();form.oninput()
+}
+$('bar').append(insert,font)
+function changeLink(remove){
+ let url=address.value.trim()
+ if(/^[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+$/.test(url))url='mailto:'+url
+ if(/^\+?[\d ()-]{6,24}$/.test(url))url='tel:'+url.replace(/[ ()-]/g,'')
+ if(/^[\wа-яё-]+(\.[\wа-яё-]+)+(\/|$)/i.test(url))url='https://'+url
+ url=safeLink(url)
+ if(!remove&&!url){$('addressError').textContent='Проверьте адрес ссылки';address.focus();return}
+ const a=selectedLink()
+ box.close()
+ if(!restore())return
+ if(a)getSelection().selectAllChildren(a)
+ document.execCommand(remove?'unlink':'createLink',false,remove?undefined:url)
+ remember();form.oninput()
+}
+$('applyAddress').onclick=()=>changeLink(false)
+$('unlink').onclick=()=>changeLink(true)
+$('cancelAddress').onclick=()=>box.close()
+address.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();changeLink(false)}}
+rich.onkeydown=e=>{
+ if((e.ctrlKey||e.metaKey)&&e.code==='KeyK'){e.preventDefault();linkDialog()}
+}
+rich.onclick=e=>{if(e.target.closest('a'))e.preventDefault()}
+async function storageInfo(){
+ if(location.protocol!=='https:')return
+ try{
+  const r=await fetch('/space',{cache:'no-store'})
+  if(!r.ok)return
+  const {used,limit}=await r.json()
+  $('space').textContent='Cloudflare · занято '+(used/1048576).toFixed(1)+' из '+limit/1048576+' МБ · включая черновики и резерв загрузок'
+ }catch{}
+}
+storageInfo()
 rich.onpaste=e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}
 rich.ondrop=e=>e.preventDefault()
 function draw(){
@@ -121,7 +206,7 @@ async function upload(files){
  }
  $('progress').textContent='Готово · '+media.length+' из 12'
  }catch(e){$('progress').textContent=e.message}
- finally{busy=false;$('article').inert=false;document.querySelector('aside').inert=false;buttons.forEach(el=>el.disabled=false);$('files').value=''}
+ finally{storageInfo();busy=false;$('article').inert=false;document.querySelector('aside').inert=false;buttons.forEach(el=>el.disabled=false);$('files').value=''}
 }
 $('files').onchange=e=>upload(e.target.files)
 $('drop').ondragover=e=>e.preventDefault()
@@ -148,6 +233,7 @@ function info(){
  if(a.cover)$('photo').src='assets/gallery/'+a.cover+'.webp'
 }
 function openPost(id){
+ savedRange=null
  current=id
  const a=drafts[id]?.article||post(id)
  base=drafts[id]?drafts[id].base:post(id)||null

@@ -9,6 +9,6 @@ for(const page of Object.keys(pages))src[page]=await readFile(page+'.html','utf8
 await writeFile(dir+'/assets/studio-pages.json',JSON.stringify(src))
 
 const editor=await readFile(dir+'/assets/editor.mjs','utf8')
-await cp(dir+'/assets/news.mjs',dir+'/assets/news-album-v1.mjs')
-await writeFile(dir+'/assets/editor-album-v1.mjs',editor.replace("'./news.mjs'","'./news-album-v1.mjs'"))
-await writeFile(dir+'/editor.html',(await readFile(dir+'/editor.html','utf8')).replace('assets/editor.mjs','assets/editor-album-v1.mjs'))
+await cp(dir+'/assets/news.mjs',dir+'/assets/news-album-v2.mjs')
+await writeFile(dir+'/assets/editor-album-v2.mjs',editor.replace("'./news.mjs'","'./news-album-v2.mjs'"))
+await writeFile(dir+'/editor.html',(await readFile(dir+'/editor.html','utf8')).replace('assets/editor.mjs','assets/editor-album-v2.mjs'))

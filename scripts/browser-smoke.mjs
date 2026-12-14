@@ -150,6 +150,21 @@ try {
     sel.removeAllRanges();sel.addRange(range)
     el('bar').children[2].click()
     if(!el('rich').querySelector('b,strong'))return 'bold not applied'
+    const choose=()=>{
+     const r=document.createRange()
+     r.selectNodeContents(el('rich').firstChild)
+     sel.removeAllRanges();sel.addRange(r)
+     document.dispatchEvent(new Event('selectionchange'))
+    }
+    choose()
+    el('rich').dispatchEvent(new KeyboardEvent('keydown',{code:'KeyK',ctrlKey:true}))
+    if(!el('addressBox').open)return 'link dialog'
+    el('address').value='/rooms.html'
+    el('applyAddress').click()
+    if(!el('rich').querySelector('a[href="https://ranepa-hotel.ru/rooms.html"]'))return 'missing inline link'
+    choose()
+    const size=el('bar').querySelector('select')
+    size.value='24';size.dispatchEvent(new Event('change'))
     const canvas=document.createElement('canvas')
     canvas.width=200;canvas.height=120
     const pic=await new Promise(resolve=>canvas.toBlob(resolve))
@@ -169,6 +184,7 @@ try {
     if(el('title').value!=='Проверка редактора')return 'restore'
     el('preview').click()
     if(!el('modal').open||!el('view').textContent.includes('Проверка редактора'))return 'preview'
+    if(!el('view').querySelector('a[href="https://ranepa-hotel.ru/rooms.html"]')||!el('view').innerHTML.includes('24px'))return 'lost link or font'
     if(!el('view').querySelector('[data-album] video')||!el('view').querySelector('[data-album] img'))return 'mixed preview'
     el('close').click()
 

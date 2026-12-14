@@ -14,3 +14,13 @@ test('formatted text, mixed carousel, captions and validation',()=>{
  assert.equal(validSignature('image/jpeg',new TextEncoder().encode('<html>')),false)
  assert.ok(validSignature('video/mp4',new TextEncoder().encode('0000ftypisom')))
 })
+
+test('inline formatting safely persists links, sizes and legacy runs',()=>{
+ const make=(href,size=24)=>({...posts[0],body:'Номера',blocks:[{tag:'p',runs:[['Номера',1,href,size]]}]})
+ for(const href of ['javascript:alert(1)','//example.org','data:text/plain,x','https://user:pass@example.org','/\\example.org','mailto:a@b.ru%0abcc:x'])assert.throws(()=>validate([make(href)]))
+ for(const url of ['/rooms.html','https://example.org','tel:+74012972377','mailto:a@b.ru']){
+  const html=render(make(url),true)
+  assert.ok(html.includes('font-size:24px')&&html.includes('rel="noopener noreferrer"')&&html.includes('<b>Номера</b>'))
+ }
+ assert.throws(()=>validate([make('/rooms.html',94)]))
+})

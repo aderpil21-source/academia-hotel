@@ -1,4 +1,4 @@
-import {activate,validate,ordered,render} from './news.mjs?v=album1'
+import {activate,validate,ordered,render} from './news.mjs?v=album2'
 activate(document)
 async function load(){
  const r=await fetch('https://academia-hotel-studio.aderpil21.workers.dev/feed',{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(6000)})

@@ -56,6 +56,7 @@ export async function desk(db,req){
  }
  }
  if(path.startsWith('/upload')||path.startsWith('/media/'))return media(db,req,actor)
+ if(path==='/space')return json({used:await db.get('bytes')||0,limit:1024**3})
  if(path==='/session')return new Response(null,{status:204,headers:{'X-Profile':actor,'Cache-Control':'no-store'}})
  if(path!=='/control/news'&&path!=='/assets/news.json')return json({},403)
  const release=await db.get('release')||{posts:initial,sha:'initial'}
