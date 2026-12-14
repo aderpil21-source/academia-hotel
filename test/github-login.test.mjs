@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import worker,{StudioSession} from '../internal/github.mjs'
 const origin='https://studio.example'
 test('anonymous access, cross origin and writes denied',async()=>{
+ const login=await worker.fetch(new Request(origin),{})
+ assert.equal(login.headers.get('Referrer-Policy'),'same-origin')
  for(const path of ['/studio.html','/editor.html','/assets/studio-pages.json','/session','/control/news'])
  assert.equal((await worker.fetch(new Request(origin+path),{})).status,401)
  for(const path of ['/auth/start','/auth/finish','/logout','/control/studio'])

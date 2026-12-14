@@ -2,7 +2,7 @@ import {serve} from './online.mjs'
 const client_id='Iv23liM4YfmX1st4vnaa'
 const owner=294754193
 const cookie='__Host-studio'
-const headers={'Cache-Control':'private, no-store','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",'Content-Type':'text/html; charset=utf-8'}
+const headers={'Cache-Control':'private, no-store','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",'Content-Type':'text/html; charset=utf-8'}
 function page(status,html='',id){
  const h=new Headers(headers)
  if(id!==undefined)h.set('Set-Cookie',cookie+'='+id+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+(id?900:0))
@@ -66,7 +66,7 @@ export default {async fetch(req,env){
  try{
  const {pathname:p,origin}=new URL(req.url)
  const post=['/auth/start','/auth/finish','/logout'].includes(p)
- if(post?(req.method!=='POST'||req.headers.get('Origin')!==origin):req.method!=='GET')return page(403)
+ if(post?(req.method!=='POST'||req.headers.get('Origin')!==origin):req.method!=='GET')return page(403,'Вернитесь на главную страницу студии. '+start)
  let id=req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-studio=([a-f0-9]{64})(?:;|$)/)?.[1]
  if(p==='/auth/start'){
  if(!(await env.LOGIN_LIMIT.limit({key:req.headers.get('CF-Connecting-IP')||'unknown'})).success)return page(429,'Повторите через минуту')
