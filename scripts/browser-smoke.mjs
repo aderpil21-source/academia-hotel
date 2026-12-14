@@ -45,6 +45,8 @@ function command(method, params = {}) {
   });
 }
 
+let privateServer
+let origin='http://127.0.0.1:8080'
 try {
   await command('Emulation.setDeviceMetricsOverride', {
     width: 390, height: 844, deviceScaleFactor: 2, mobile: true,
@@ -118,12 +120,77 @@ try {
   for(const path of ['/studio.html','/editor.html','/assets/studio-pages.json','/assets/studio.mjs','/assets/editor.mjs']){
     assert.equal((await fetch('http://127.0.0.1:8080'+path)).status,404,path)
   }
+  const {makeServer}=await import('../internal/server.mjs')
+  let code
+  privateServer=await makeServer({notify:s=>code=s.split(' ').pop(),remote:async()=>{throw Error('disabled')}})
+  await new Promise(resolve=>privateServer.listen(0,'127.0.0.1',resolve))
+  origin='http://127.0.0.1:'+privateServer.address().port
+  await openPage('/','input[name=code]')
+  const auth=await command('Runtime.evaluate',{expression:"fetch('/login',{method:'POST',body:'code="+code+"'}).then(r=>r.status)",awaitPromise:true,returnByValue:true})
+  assert.equal(auth.result.value,200)
+  await openPage('/editor.html','#list button')
+  const editor=await command('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{
+    const el=id=>document.getElementById(id)
+    const source=await (await fetch('assets/news.json')).text()
+    const content=btoa(unescape(encodeURIComponent(source)))
+    let saved
+    window.confirm=()=>true
+    window.fetch=async(url,params)=> {
+      if(params.method==='PUT')saved=JSON.parse(params.body)
+      return Response.json({sha:'before',content})
+    }
+    el('clone').click()
+    el('title').value='Проверка редактора'
+    el('title').dispatchEvent(new Event('input',{bubbles:true}))
+    el('checkpoint').click()
+    if(!el('versions').firstChild)return 'checkpoint'
+    el('versions').firstChild.click()
+    if(el('title').value!=='Проверка редактора')return 'restore'
+    el('preview').click()
+    if(!el('modal').open||!el('view').textContent.includes('Проверка редактора'))return 'preview'
+    el('close').click()
+
+    el('publish').click()
+    for(let i=0;i<50&&!saved;i++)await new Promise(r=>setTimeout(r,20))
+    if(saved?.sha!=='before'||!decodeURIComponent(escape(atob(saved.content))).includes('Проверка редактора'))return el('status').textContent
+    return 'ok'
+  })()`})
+  assert.equal(editor.result.value,'ok',editor.exceptionDetails?.exception?.description)
+  console.log('News editor preview and simulated publication passed')
+  await openPage('/studio.html','#page option')
+  const studio=await command('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{
+    const el=id=>document.getElementById(id)
+    const wait=async fn=>{for(let i=0;i<60;i++){if(fn())return true;await new Promise(r=>setTimeout(r,50))}return false}
+    const doc=()=>el('preview').contentDocument
+    if(!await wait(()=>doc()?.querySelector('h1[data-edit]')))return 'template: '+el('status').textContent
+    doc().querySelector('h1').click()
+    const area=el('fields').querySelector('textarea')
+    if(!area)return 'selection'
+    area.value='Новый заголовок'
+    area.dispatchEvent(new Event('input'))
+    if(!await wait(()=>doc()?.querySelector('h1')?.textContent==='Новый заголовок'))return 'heading'
+    document.querySelector('[data-tab=colors]').click()
+    if(document.querySelectorAll('.chip').length!==25)return 'palette'
+    document.querySelectorAll('.chip')[1].click()
+    if(!await wait(()=>doc()?.head.innerHTML.includes('--navy:#CA0F3E')))return 'color'
+    el('undo').click()
+    if(!await wait(()=>doc()?.head&&!doc().head.innerHTML.includes('--navy:#CA0F3E')))return 'undo'
+    document.querySelector('[data-tab=blocks]').click()
+    el('add').click()
+    if(!await wait(()=>doc()?.body?.textContent.includes('Новый блок')))return 'block'
+    return 'ok'
+  })()`})
+  assert.equal(studio.result.value,'ok',studio.exceptionDetails?.exception?.description)
+  console.log('Studio visual editing, brand palette, undo and blocks passed')
+
 } finally {
+  privateServer?.close()
+  privateServer?.closeAllConnections()
   socket.close();
 }
 
 async function openPage(path, selector) {
-  await command('Page.navigate', { url: 'http://127.0.0.1:8080' + path });
+  await command('Page.navigate', { url: origin + path });
   for (let attempt = 0; attempt < 50; attempt++) {
     const state = await command('Runtime.evaluate', {
       expression: 'document.readyState === "complete" && Boolean(document.querySelector(' + JSON.stringify(selector) + '))',
