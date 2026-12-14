@@ -8,6 +8,7 @@ export function verifySnapshot(filename) {
   try {
     const checks = db.prepare('PRAGMA integrity_check').all();
     if (checks.length !== 1 || Object.values(checks[0])[0] !== 'ok') throw new Error('SQLite integrity check failed');
+    if (db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('SQLite foreign key check failed');
     const { user_version: schemaVersion } = db.prepare('PRAGMA user_version').get();
     const { count } = db.prepare('SELECT COUNT(*) AS count FROM reviews').get();
     const { count: moderationEvents } = db.prepare('SELECT COUNT(*) AS count FROM review_moderation_events').get();

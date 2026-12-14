@@ -3,6 +3,8 @@ RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
 COPY deploy/nginx.conf /etc/nginx/nginx.conf
 COPY *.html /srv/site/
 COPY assets/ /srv/site/assets/
+COPY yandex-cards/ /srv/site/yandex-cards/
+COPY robots.txt sitemap.xml /srv/site/
 USER 101:101
 EXPOSE 8080
 STOPSIGNAL SIGQUIT

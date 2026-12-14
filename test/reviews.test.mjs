@@ -97,3 +97,64 @@ test('legacy records survive migration and verified backup restore', async t => 
     replica.close();
   }
 });
+
+test('HTTP review API validates origins, sizes and methods and bounds submission rate', async t => {
+  const {spawn} = await import('node:child_process');
+  const {once} = await import('node:events');
+  const {fileURLToPath} = await import('node:url');
+  const proc = spawn(process.execPath, [fileURLToPath(new URL('../reviews/server.mjs', import.meta.url))], {
+    env: {...process.env, REVIEWS_DB: ':memory:', REVIEWS_PORT: '0', REVIEWS_HOST: '127.0.0.1'},
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const closed = once(proc, 'close');
+  t.after(async () => { proc.kill(); await closed; });
+  let logs = '';
+  proc.stdout.on('data', chunk => { logs += chunk; });
+  const [output] = await once(proc.stdout, 'data', {signal: AbortSignal.timeout(5000)});
+  const port = output.toString().match(/port (\d+)/)?.[1];
+  assert.ok(port);
+  const origin = 'http://127.0.0.1:' + port;
+  const url = origin + '/api/v1/reviews';
+  const post = (body, headers = {}) => fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json', ...headers}, body});
+  assert.equal((await fetch(origin + '/healthz')).status, 200);
+  assert.equal((await fetch(url + '?offset=-1')).status, 400);
+  assert.equal((await fetch(url, {method: 'DELETE'})).headers.get('allow'), 'GET, POST');
+  assert.equal((await post('{}', {Origin: 'https://other.example'})).status, 403);
+  assert.equal((await post('{}', {'Content-Type': 'text/plain'})).status, 415);
+  assert.equal((await post('x'.repeat(12289))).status, 413);
+  assert.equal((await post('{')).status, 400);
+  assert.equal((await post('{}')).status, 422);
+  const review = JSON.stringify({name: 'Гость', rating: 5, text: 'Текст тестового отзыва, достаточно длинный.'});
+  assert.equal((await post(review)).status, 202);
+  const limited = await post(review);
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get('retry-after'), '60');
+  const response = await fetch(url);
+  assert.match(response.headers.get('x-request-id'), /^[a-f0-9-]{36}$/);
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.deepEqual((await response.json()).reviews, []);
+  // Structured logs expose correlation IDs and status, without body or visitor IP.
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const requestLogs = logs.split('\n').filter(line => line.startsWith('{')).map(line => JSON.parse(line));
+  assert.ok(requestLogs.some(entry => entry.status === 429 && entry.requestId));
+  assert.ok(!logs.includes('Текст тестового отзыва'));
+  assert.ok(!requestLogs.some(entry => entry.ip || entry.body));
+});
+
+test('backup integrity checks reject orphaned moderation events', async t => {
+  const {mkdtemp, rm} = await import('node:fs/promises');
+  const {tmpdir} = await import('node:os');
+  const {join} = await import('node:path');
+  const {DatabaseSync} = await import('node:sqlite');
+  const {verifySnapshot} = await import('../reviews/backup.mjs');
+  const root = await mkdtemp(join(tmpdir(), 'hotel-orphan-'));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  const file = join(root, 'orphan.sqlite');
+  const store = openReviews(file);
+  store.close();
+  const db = new DatabaseSync(file);
+  db.exec('PRAGMA foreign_keys = OFF');
+  db.prepare('INSERT INTO review_moderation_events (review_id, event, actor, occurred_at) VALUES (?, ?, ?, ?)').run('missing', 'approved', 'test', new Date().toISOString());
+  db.close();
+  assert.throws(() => verifySnapshot(file), /foreign key/);
+});
