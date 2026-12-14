@@ -83,7 +83,7 @@ async function save(remove){
   const headers={'Content-Type':'application/json'}
   const request=async(url,params={})=>{
    const res=await fetch(url,{headers,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000),...params})
-   if(!res.ok)throw Error(res.status===409?'Версия изменилась. Обновите страницу.':'GitHub '+res.status+'. Проверьте права ключа и состояние репозитория.')
+   if(!res.ok)throw Error(res.status===409?'Версия изменилась. Обновите страницу.':'GitHub '+res.status+'. Проверьте вход в GitHub CLI и состояние репозитория.')
    return res.json()
   }
   const file=await request(api+'?ref=main')

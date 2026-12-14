@@ -21,6 +21,7 @@ test('admin requires a one-use code, refuses foreign origins, expires and revoke
  assert.match(r.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/)
  assert.equal((await request('/login','POST','code='+code)).status,401)
  assert.equal((await request('/editor.html')).status,200)
+ for(const path of ['/assets/news.mjs','/assets/news.json','/assets/design.mjs','/assets/editor.mjs','/assets/studio.mjs','/assets/session.mjs','/assets/site.css'])assert.equal((await request(path)).status,200,path)
  assert.equal((await request('/logout','POST',null,{origin:'https://example.net'})).status,403)
  advance(901000)
  assert.equal((await request('/session')).status,401)

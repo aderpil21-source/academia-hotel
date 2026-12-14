@@ -103,7 +103,7 @@ export async function makeServer({remote=github,notify=console.log,now=Date.now,
    if(!asset&&!/^\/assets\/[a-zA-Z0-9_/-]+\.(?:webp|png|svg|css|mjs|json)$/.test(path))return send(404)
    const name=path==='/'?'/studio.html':path
    const mime={html:'text/html; charset=utf-8',mjs:'application/javascript',css:'text/css',json:'application/json',webp:'image/webp',png:'image/png',svg:'image/svg+xml'}
-   return send(200,await file((asset?'internal':'')+name),mime[name.split('.').pop()])
+   return send(200,await file((asset?'internal':'.')+name),mime[name.split('.').pop()])
   }catch(e){return send(e.code==='ENOENT'?404:e.message==='size'?413:e.message==='github'?502:400)}
  })
  return server
