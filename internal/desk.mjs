@@ -1,3 +1,4 @@
+import {media,checkFiles} from './media.mjs'
 import {validate} from '../assets/news.mjs'
 import initial from '../assets/news.json' with {type:'json'}
 const enc=new TextEncoder()
@@ -12,6 +13,7 @@ function team(users,info=''){
 }
 export async function desk(db,req){
  const path=new URL(req.url).pathname
+ if(req.headers.get('X-Public')==='1')return media(db,req,null)
  if(path==='/feed'){
  const release=await db.get('release')
  return Response.json(release?.posts??initial,{headers:{'Access-Control-Allow-Origin':'*','Cache-Control':'public,max-age=30','X-Content-Type-Options':'nosniff'}})
@@ -53,6 +55,7 @@ export async function desk(db,req){
  return new Response(null,{status:204,headers:{'Set-Cookie':'__Host-studio=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0'}})
  }
  }
+ if(path.startsWith('/upload')||path.startsWith('/media/'))return media(db,req,actor)
  if(path==='/session')return new Response(null,{status:204,headers:{'X-Profile':actor,'Cache-Control':'no-store'}})
  if(path!=='/control/news'&&path!=='/assets/news.json')return json({},403)
  const release=await db.get('release')||{posts:initial,sha:'initial'}
@@ -68,7 +71,8 @@ export async function desk(db,req){
  const before=new Map(release.posts.map(a=>[a.id,JSON.stringify(a)]))
  const after=new Map(posts.map(a=>[a.id,JSON.stringify(a)]))
  if([...new Set([...before.keys(),...after.keys()])].filter(k=>before.get(k)!==after.get(k)).length!==1)return json({},422)
- if(enc.encode(JSON.stringify(posts)).length>110000)return json({},413)
+ if(enc.encode(JSON.stringify(posts)).length>880000)return json({},413)
+ if(!await checkFiles(db,posts,actor,release.posts))return json({},422)
  const next={posts,sha:random(),actor,time:Date.now()}
  await db.put({release:next,previous:release})
  return json({ok:true})

@@ -139,7 +139,15 @@ try {
       if(params.method==='PUT')saved=JSON.parse(params.body)
       return Response.json({sha:'before',content})
     }
+    if(!el('rich').isContentEditable||el('bar').children.length<8||!el('files').multiple)return 'missing visual tools'
     el('clone').click()
+    el('rich').focus()
+    const range=document.createRange()
+    range.selectNodeContents(el('rich').firstChild)
+    const sel=getSelection()
+    sel.removeAllRanges();sel.addRange(range)
+    el('bar').children[2].click()
+    if(!el('rich').querySelector('b,strong'))return 'bold not applied'
     el('title').value='Проверка редактора'
     el('title').dispatchEvent(new Event('input',{bubbles:true}))
     el('checkpoint').click()

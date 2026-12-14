@@ -1,4 +1,5 @@
-import {validate,ordered,render} from './news.mjs'
+import {activate,validate,ordered,render} from './news.mjs'
+activate(document)
 async function load(){
  const r=await fetch('https://academia-hotel-studio.aderpil21.workers.dev/feed',{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(6000)})
  if(!r.ok)return
@@ -10,6 +11,7 @@ async function load(){
  const wrap=document.querySelector('main .wrap')
  if(!wrap)return
  wrap.innerHTML=post?render(post,true):'<p>Публикация снята</p><a href="news.html">Все новости</a>'
+ activate(wrap)
  document.title=(post?.title||'Новости')+' | Академическая'
  }else if(grid){
  grid.innerHTML=posts.map(p=>render(p).replace('href="news-'+p.id+'.html"','href="news.html?article='+p.id+'"')).join('')||'<p>Пока нет публикаций</p>'

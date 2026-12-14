@@ -21,3 +21,8 @@ new_sqlite_classes = ["StudioSession"]
 name = "LOGIN_LIMIT"
 namespace_id = "3914"
 simple = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name = "UPLOAD_LIMIT"
+namespace_id = "3915"
+simple = { limit = 40, period = 60 }

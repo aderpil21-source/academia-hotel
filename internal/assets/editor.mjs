@@ -1,6 +1,6 @@
 import {review} from './session.mjs'
 if(window.top!==window.self){document.body.replaceChildren();throw Error("Frame blocked")}
-import {validate,links,render,ordered} from './news.mjs'
+import {plain,format,mediaURL,activate,validate,links,render,ordered} from './news.mjs'
 const $=id=>document.getElementById(id)
 const form=$('article'), fields=form.elements, storage='hotel-news-v1'+(document.documentElement.dataset.editor||'')
 const status=s=>$('status').textContent=s
@@ -9,7 +9,123 @@ let posts=[],current,base,editing=false
 const persist=()=>{localStorage.setItem(storage,JSON.stringify(drafts))}
 const uid=()=> 'post-'+crypto.randomUUID().slice(0,12)
 const post=id=>posts.find(a=>a.id===id)
-const read=()=>({...Object.fromEntries(new FormData(form)),pinned:fields.pinned.checked})
+let media=[],busy=false
+const rich=$('rich')
+function readBlocks(){
+ const blocks=[]
+ let block
+ function visit(el,flags=0){
+  if(el.nodeType===3||el.nodeName==='BR'){
+   const s=el.nodeType===3?el.data:'\n'
+   if(!block){block={tag:'p',runs:[]};blocks.push(block)}
+   if(s)block.runs.push([s,flags])
+   return
+  }
+  const tag=el.nodeName
+  const para=['P','DIV','H2','BLOCKQUOTE','LI'].includes(tag)
+  if(para){
+   block={tag:tag==='LI'?(el.parentNode.nodeName==='OL'?'ol':'ul'):tag==='DIV'?'p':tag.toLowerCase(),runs:[]}
+   blocks.push(block)
+  }
+  if(tag==='B'||tag==='STRONG'||Number(el.style?.fontWeight)>=600)flags|=1
+  if(tag==='I'||tag==='EM'||el.style?.fontStyle==='italic')flags|=2
+  if(tag==='U'||el.style?.textDecoration?.includes('underline'))flags|=4
+  for(const child of el.childNodes)visit(child,flags)
+  if(para)block=null
+ }
+ for(const child of rich.childNodes)visit(child)
+ for(const b of blocks)if(b.runs.length===1&&b.runs[0][0]==='\n')b.runs=[]
+ return blocks
+}
+function read(){
+ const blocks=readBlocks()
+ return {...Object.fromEntries(new FormData(form)),pinned:fields.pinned.checked,body:plain(blocks),blocks,media:structuredClone(media)}
+}
+function button(label,fn){
+ const b=document.createElement('button')
+ b.type='button';b.textContent=label;b.onclick=fn
+ return b
+}
+for(const [label,cmd,arg] of [['Текст','formatBlock','p'],['Подзаголовок','formatBlock','h2'],['Жирный','bold'],['Курсив','italic'],['Подчеркнуть','underline'],['• Список','insertUnorderedList'],['1. Список','insertOrderedList'],['Цитата','formatBlock','blockquote'],['Очистить стиль','removeFormat'],['↶ Назад','undo'],['↷ Повторить','redo']]){
+ const b=button(label,()=>{
+  rich.focus()
+  document.execCommand(cmd,false,arg)
+  form.oninput()
+ })
+ b.onmousedown=e=>e.preventDefault()
+ $('bar').append(b)
+}
+rich.onpaste=e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}
+rich.ondrop=e=>e.preventDefault()
+function draw(){
+ const panel=$('slides')
+ panel.replaceChildren()
+ media.forEach((m,i)=>{
+  const card=document.createElement('figure'),el=document.createElement(m.kind==='photo'?'img':'video')
+  el.src=mediaURL(m)
+  if(m.kind==='video'){el.controls=true;el.preload='metadata'}else el.alt='Фото '+(i+1)
+  const input=document.createElement('input')
+  input.maxLength=180;input.placeholder='Подпись к слайду';input.value=m.caption
+  input.setAttribute('aria-label','Подпись '+(i+1))
+  input.oninput=()=>{m.caption=input.value}
+  const move=d=>{media.splice(i,1);if(d)media.splice(i+d,0,m);draw();form.oninput()}
+  const back=button('← Назад',()=>move(-1)),next=button('Далее →',()=>move(1))
+  back.disabled=i===0;next.disabled=i===media.length-1
+  card.append('Слайд '+(i+1),el,input,back,next,button('Убрать',()=>move(0)))
+  panel.append(card)
+ })
+}
+async function prepare(file){
+ if(['video/mp4','video/webm'].includes(file.type)){
+  if(file.size>50*1048576)throw Error('Видео больше 50 МБ')
+  return file
+ }
+ if(!['image/jpeg','image/webp','image/png'].includes(file.type)||file.size>25*1048576)throw Error('Выберите JPG, PNG или WebP до 25 МБ либо MP4 или WebM до 50 МБ')
+ const bitmap=await createImageBitmap(file)
+ const ratio=Math.min(1,2400/Math.max(bitmap.width,bitmap.height))
+ const canvas=document.createElement('canvas')
+ canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio))
+ const ctx=canvas.getContext('2d')
+ ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close()
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.88))
+ if(!blob||!['image/webp','image/jpeg'].includes(blob.type)){
+  ctx.globalCompositeOperation='destination-over';ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height)
+  return new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.88))
+ }
+ return blob
+}
+async function upload(files){
+ if(busy||editing||!files.length)return
+ if(media.length+files.length>12){status('В одной новости помещается 12 слайдов');return}
+ busy=true
+ $('article').inert=true;document.querySelector('aside').inert=true
+ const buttons=[...document.querySelectorAll('button:not(form button),#import')].filter(el=>!el.disabled)
+ buttons.forEach(el=>el.disabled=true)
+ try{
+ for(const [i,file] of Array.from(files).entries()){
+  const label='Файл '+(i+1)+' из '+files.length
+  $('progress').textContent=label+' · подготовка'
+  const blob=await prepare(file)
+  const send=async(path,method,body)=>{
+   const r=await fetch(path,{method,body,redirect:'error',signal:AbortSignal.timeout(60000)})
+   if(!r.ok)throw Error(({401:'Войдите снова',413:'Слишком большой файл',415:'Формат файла не поддерживается',429:'Повторите через минуту',507:'Хранилище заполнено'})[r.status]||'Загрузка не удалась. Повторите выбор файла')
+   return r
+  }
+  const {id,step}=await (await send('/upload?size='+blob.size+'&type='+encodeURIComponent(blob.type),'POST')).json()
+  for(let pos=0;pos<blob.size;pos+=step){
+   await send('/upload/'+id+'?offset='+pos,'PUT',blob.slice(pos,pos+step))
+   $('progress').textContent=label+' · '+Math.min(100,Math.round(100*(pos+step)/blob.size))+'%'
+  }
+  media.push({id,caption:'',kind:blob.type.startsWith('video/')?'video':'photo'})
+  draw();form.oninput()
+ }
+ $('progress').textContent='Готово · '+media.length+' из 12'
+ }catch(e){$('progress').textContent=e.message}
+ finally{busy=false;$('article').inert=false;document.querySelector('aside').inert=false;buttons.forEach(el=>el.disabled=false);$('files').value=''}
+}
+$('files').onchange=e=>upload(e.target.files)
+$('drop').ondragover=e=>e.preventDefault()
+$('drop').ondrop=e=>{e.preventDefault();upload(e.dataTransfer.files)}
 for(let i=1;i<=44;i++)fields.cover.add(new Option('Галерея · '+i,String(i).padStart(2,'0')))
 links.forEach((v,i)=>fields.target.add(new Option(['Без кнопки','Путеводитель','Вопросы гостей','Деловые поездки','Предложения','Номера','Бронирование','Услуги','Галерея','Контакты'][i],v)))
 function list(){
@@ -35,7 +151,10 @@ function openPost(id){
  current=id
  const a=drafts[id]?.article||post(id)
  base=drafts[id]?drafts[id].base:post(id)||null
- for(const el of fields)if(el.type==='checkbox')el.checked=a.pinned
+ media=structuredClone(a.media||[])
+ draw();$('progress').textContent=''
+ rich.innerHTML=format(a.blocks|| (a.body||'').split(/\n\s*\n/).map(x=>({tag:x.startsWith("## ")?"h2":"p",runs:[[x.replace(/^## /,""),0]]})))
+ for(const el of fields)if(!el.name)continue;else if(el.type==='checkbox')el.checked=a.pinned
  else el.value=a[el.name]||''
  fields.id.readOnly=!!base
  $('archive').disabled=!base
@@ -47,7 +166,8 @@ function create(a={}){
  persist();openPost(id)
 }
 form.onsubmit=e=>e.preventDefault()
-form.oninput=()=>{
+form.oninput=e=>{
+ if(e?.target===$('files'))return
  drafts[current]={article:read(),state:'Черновик',base}
  try{persist();status('Черновик сохранён на устройстве')}catch{status('Не удалось сохранить. Скачайте текст.')}
  info();list()
@@ -63,17 +183,18 @@ $('revert').onclick=()=>{
  else create()
 }
 $('preview').onclick=()=>{
- try{$('view').innerHTML=render(read(),true);$('modal').showModal()}catch(e){status(e.message)}
+ try{$('view').innerHTML=render(read(),true);activate($('view'));$('modal').showModal()}catch(e){status(e.message)}
 }
-$('close').onclick=()=>$('modal').close()
+$('close').onclick=()=>{$('modal').close();$('view').replaceChildren()}
 $('download').onclick=()=>{
  const a=read(),l=document.createElement('a')
  l.href=URL.createObjectURL(new Blob([[a.title,a.lead,a.body,a.author].join('\n\n')],{type:'text/plain;charset=utf-8'}))
  l.download='article.txt';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),1000)
 }
+$('modal').addEventListener('close',()=>$('view').replaceChildren())
 const api='/control/news'
 async function save(remove){
- if(editing)return
+ if(editing||busy)return
  const id=current,a=read()
  if(!confirm(remove?'Убрать статью с сайта? Локальная копия останется в архиве.':'Отправить статью на сайт?'))return
  editing=true
@@ -139,12 +260,12 @@ $('import').onchange=async e=>{
  const file=e.target.files[0]
  if(!file)return
  try{
-  if(file.size>150000)throw Error()
+  if(file.size>1048576)throw Error()
   const a=JSON.parse(await file.text())
-  if(!a||Array.isArray(a)||typeof a!=='object'||Object.values(a).some(v=>typeof v!=='string'&&typeof v!=='boolean'))throw Error()
-  validate([{...a,id:uid(),title:a.title||'-',lead:a.lead||'-',category:a.category||'-',body:a.body||'-',alt:a.alt||'-',button:a.button||'-'}])
+  if(!a||Array.isArray(a)||typeof a!=='object')throw Error()
+  validate([{...a,...(!a.body?.trim()?{blocks:undefined,body:'-'}:{}),id:uid(),title:a.title||'-',lead:a.lead||'-',category:a.category||'-',body:a.body?.trim()?a.body:'-',alt:a.alt||'-',button:a.button||'-'}])
   create(a)
   status('Создана локальная копия. Проверьте поля перед публикацией.')
- }catch{status('Проверьте файл черновика. Поддерживается JSON редактора до 150 КБ.')}
+ }catch{status('Проверьте файл черновика. Поддерживается JSON редактора до 1 МБ.')}
  finally{e.target.value=''}
 }

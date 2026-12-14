@@ -1,3 +1,4 @@
+import {collect} from './media.mjs'
 import {desk,login} from './desk.mjs'
 import {serve} from './online.mjs'
 const client_id='Iv23liM4YfmX1st4vnaa'
@@ -20,7 +21,7 @@ async function github(path,data){
 }
 export class StudioSession{
  constructor(ctx){this.ctx=ctx;this.db=ctx.storage}
- async alarm(){await this.db.deleteAll()}
+ async alarm(){if(await this.db.get("bytes")!==undefined)return this.ctx.blockConcurrencyWhile(()=>collect(this.db));await this.db.deleteAll()}
  async fetch(req){
  const path=new URL(req.url).pathname
  if(req.headers.get('X-Desk')==='1')return this.ctx.blockConcurrencyWhile(()=>desk(this.db,req))
@@ -102,12 +103,29 @@ export default {async fetch(req,env){
  const account=['/newsroom','/team/create','/team/revoke'].includes(p)
  if(write||account){
  if(req.headers.get('Origin')!==origin||req.method!==(write?'PUT':'POST'))return page(403)
- if(!req.headers.has('Content-Length')||Number(req.headers.get('Content-Length'))>(write?210000:1024))return page(413)
+ if(!req.headers.has('Content-Length')||Number(req.headers.get('Content-Length'))>(write?1300000:1024))return page(413)
  if(!(req.headers.get('Content-Type')||'').startsWith(write?'application/json':'application/x-www-form-urlencoded'))return page(415)
  if(p==='/newsroom'){
  if(!(await env.LOGIN_LIMIT.limit({key:'news:'+req.headers.get('CF-Connecting-IP')})).success)return login('Повторите через минуту',429)
  return newsroom(p,'',await req.text())
  }
+ }
+ const upload=p==='/upload'||/^\/upload\/[a-f0-9-]{36}$/.test(p)
+ const download=/^\/media\/[a-f0-9-]{36}$/.test(p)
+ if(upload||download){
+  if(download&&req.method!=='GET')return page(405)
+  if(upload){
+   if(req.method!==(p==='/upload'?'POST':'PUT')||req.headers.get('Origin')!==origin)return page(403)
+   if(p==='/upload'&&env.UPLOAD_LIMIT&&!(await env.UPLOAD_LIMIT.limit({key:req.headers.get('CF-Connecting-IP')||'unknown'})).success)return page(429)
+   if(p!=='/upload'&&(!req.headers.has('Content-Length')||Number(req.headers.get('Content-Length'))>524288))return page(413)
+  }
+  const token=req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-studio=([a-f0-9]{64}|n[a-f0-9]{48})(?:;|$)/)?.[1]
+  const staff=token?.startsWith('n')
+  const ownerSession=token&&!staff&&(await env.SESSIONS.get(env.SESSIONS.idFromName(token)).fetch(origin+'/session')).status===204
+  if(upload&&!staff&&!ownerSession)return page(401)
+  const headers={'X-Desk':'1','X-Editor':staff?token.slice(1):'','X-Public':staff||ownerSession?'0':'1'}
+  if(req.headers.has('Range'))headers.Range=req.headers.get('Range')
+  return env.SESSIONS.get(env.SESSIONS.idFromName('newsroom-v1')).fetch(req.url,{method:req.method,headers,body:req.method==='PUT'?await req.arrayBuffer():undefined})
  }
  const post=['/auth/start','/auth/finish','/logout'].includes(p)
  if(!write&&!account&&(post?(req.method!=='POST'||req.headers.get('Origin')!==origin):req.method!=='GET'))return page(403,'Вернитесь на главную страницу студии. '+start)

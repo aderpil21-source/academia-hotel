@@ -5,7 +5,7 @@ const origin='https://studio.example'
 test('owner grants a revocable newsroom password, no access to site or accounts',async()=>{
  const data=new Map()
  const obj=new StudioSession({blockConcurrencyWhile:f=>f(),storage:{
- get:async k=>structuredClone(data.get(k)),put:async(k,v)=>typeof k==='string'?data.set(k,v):Object.entries(k).forEach(([a,b])=>data.set(a,b))
+ getAlarm:async()=>1,get:async k=>structuredClone(data.get(k)),put:async(k,v)=>typeof k==='string'?data.set(k,v):Object.entries(k).forEach(([a,b])=>data.set(a,b))
  }})
  const owner='__Host-studio='+'a'.repeat(64)
  const env={LOGIN_LIMIT:{limit:async()=>({success:true})},SESSIONS:{idFromName:x=>x,get:id=>({fetch:(url,opt)=>id==='newsroom-v1'?obj.fetch(new Request(url,opt)):new Response(null,{status:204})})}}
@@ -21,14 +21,28 @@ test('owner grants a revocable newsroom password, no access to site or accounts'
  cookie=login.headers.get('set-cookie').split(';')[0]
  for(const p of ['/team','/studio.html','/control/studio','/assets/studio-pages.json'])assert.equal((await call(p)).status,403)
  assert.equal((await call('/team/create','name=test')).status,403)
+ const picture=Buffer.alloc(64)
+ picture.set([255,216,255])
+ const grant=await call('/upload?size=64&type=image%2Fjpeg',undefined,'POST')
+ assert.equal(grant.status,200)
+ const {id}=await grant.json()
+ assert.equal((await call('/upload/'+id+'?offset=0',picture,'PUT')).status,204)
+ cookie=''
+ assert.equal((await call('/media/'+id)).status,404)
+ assert.equal((await call('/upload?size=64&type=image%2Fjpeg',undefined,'POST')).status,401)
+ cookie=login.headers.get('set-cookie').split(';')[0]
  const file=await (await call('/control/news')).json()
  const posts=JSON.parse(Buffer.from(file.content,'base64').toString())
+ posts[0].media=[{kind:'photo',id,caption:'Фасад'}]
  posts[0].title='Проверка редакции'
  const body=JSON.stringify({sha:file.sha,content:Buffer.from(JSON.stringify(posts)).toString('base64')})
  assert.equal((await call('/control/news',body,'PUT','https://other.example')).status,403)
  assert.equal((await call('/control/news',body,'PUT')).status,200)
  assert.equal((await call('/control/news',body,'PUT')).status,409)
  assert.deepEqual(await (await call('/feed')).json(),posts)
+ const range=await worker.fetch(new Request(origin+'/media/'+id,{headers:{Range:'bytes=0-2'}}),env)
+ assert.equal(range.status,206)
+ assert.deepEqual([...new Uint8Array(await range.arrayBuffer())],[255,216,255])
  const staff=cookie
  cookie=owner
  await call('/team/revoke','id='+data.get('users')[0].id)

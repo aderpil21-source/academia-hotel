@@ -6,11 +6,23 @@ export function validate(list){
  for(const a of list){
   if(!/^[a-z][a-z0-9-]{0,59}$/.test(a.id||'')||ids.has(a.id)||typeof a.id!=='string')throw Error('Проверьте адрес статьи')
   ids.add(a.id)
+  if(a.media!==undefined){
+   if(!Array.isArray(a.media)||a.media.length>12)throw Error('До 12 слайдов')
+   for(const m of a.media)if(typeof m.id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(m.id)||!['video','photo'].includes(m.kind)||typeof m.caption!=='string'||m.caption.length>180||Object.keys(m).some(k=>!['caption','id','kind'].includes(k)))throw Error('Проверьте слайды')
+  }
+  if(a.blocks!==undefined){
+   if(!Array.isArray(a.blocks)||a.blocks.length>600)throw Error('Слишком много абзацев')
+   for(const b of a.blocks){
+    if(typeof b.tag!=='string'||!['p','h2','blockquote','ul','ol'].includes(b.tag)||!Array.isArray(b.runs)||Object.keys(b).some(k=>!['runs','tag'].includes(k)))throw Error('Проверьте абзац')
+    for(const run of b.runs)if(!Array.isArray(run)||run.length!==2||typeof run[0]!=='string'||!Number.isInteger(run[1])||run[1]<0||run[1]>7)throw Error('Проверьте выделение')
+   }
+   if(plain(a.blocks)!==a.body)throw Error('Текст изменился. Обновите редактор')
+  }
   for(const [key,max] of Object.entries(fields)){
    const v=a[key]??''
    if(typeof v!=='string'||v.length>max||(['title','category','lead','body'].includes(key)&&!v.trim()))throw Error('Проверьте обязательные поля и длину текста')
   }
-  if(Object.keys(a).some(k=>![...Object.keys(fields),'id','target','date','cover','pinned'].includes(k)))throw Error('Неизвестное поле')
+  if(Object.keys(a).some(k=>![...Object.keys(fields),'media','blocks','id','target','date','cover','pinned'].includes(k)))throw Error('Неизвестное поле')
   if(!links.includes(a.target)||a.target&&!a.button.trim()||typeof a.pinned!=='boolean')throw Error('Проверьте кнопку и закрепление')
   if(a.cover!==''&&(!/^(0[1-9]|[1-3]\d|4[0-4])$/.test(a.cover)||!a.alt?.trim()))throw Error('Добавьте описание фотографии')
   if(a.date!==''&&(!/^\d{4}-\d\d-\d\d$/.test(a.date)||!Number.isFinite(Date.parse(a.date))||new Date(a.date).toISOString().slice(0,10)!==a.date))throw Error('Проверьте дату')
@@ -22,8 +34,47 @@ export const ordered=list=>[...list].sort((a,b)=>Number(b.pinned)-Number(a.pinne
 export function render(a,full=false){
  validate([a])
  const e=escape
- const image=a.cover?'<img loading="lazy" style="width:100%;height:auto;border-radius:16px" src="assets/gallery/'+a.cover+'.webp" alt="'+e(a.alt)+'">':''
+ const photo=a.media?.find(m=>m.kind==='photo')
+ const image=full&&a.media?.length?carousel(a.media):!full&&photo?'<img loading="lazy" style="width:100%;height:auto;border-radius:16px" src="'+mediaURL(photo)+'" alt="'+e(photo.caption)+'">':a.cover?'<img loading="lazy" style="width:100%;height:auto;border-radius:16px" src="assets/gallery/'+a.cover+'.webp" alt="'+e(a.alt)+'">':''
  const meta='<span class="tag">'+e(a.category)+'</span> '+(a.date?'<time>'+a.date.split('-').reverse().join('.')+'</time>':'')
  if(!full)return '<article class="place">'+image+meta+'<b>'+e(a.title)+'</b><p>'+e(a.lead)+'</p><a href="news-'+a.id+'.html">Читать →</a></article>'
- return '<article style="max-width:760px;margin:auto;overflow-wrap:anywhere">'+meta+'<h1 style="font-size:clamp(28px,5vw,52px);line-height:1.12">'+e(a.title)+'</h1><p class="intro">'+e(a.lead)+'</p>'+image+a.body.split(/\n\s*\n/).map(x=>x.startsWith('## ')?'<h2 style="font-size:1.5em">'+e(x.slice(3))+'</h2>':'<p style="white-space:pre-line">'+e(x)+'</p>').join('')+(a.author?'<p>'+e(a.author)+'</p>':'')+(a.target?'<a class="btn" href="'+a.target+'">'+e(a.button)+'</a>':'')+'<p><a href="news.html">← Все новости</a></p></article>'
+ return '<article style="max-width:760px;margin:auto;overflow-wrap:anywhere">'+meta+'<h1 style="font-size:clamp(28px,5vw,52px);line-height:1.12">'+e(a.title)+'</h1><p class="intro">'+e(a.lead)+'</p>'+image+(a.blocks?format(a.blocks):a.body.split(/\n\s*\n/).map(x=>x.startsWith('## ')?'<h2 style="font-size:1.5em">'+e(x.slice(3))+'</h2>':'<p style="white-space:pre-line">'+e(x)+'</p>').join(''))+(a.author?'<p>'+e(a.author)+'</p>':'')+(a.target?'<a class="btn" href="'+a.target+'">'+e(a.button)+'</a>':'')+'<p><a href="news.html">← Все новости</a></p></article>'
+}
+
+export const plain=blocks=>blocks.map(b=>b.runs.map(r=>r[0]).join('')).join('\n\n')
+export function format(blocks){
+ let out='',list=''
+ for(const {tag,runs} of blocks){
+  const next=tag==='ol'||tag==='ul'?tag:''
+  if(list!==next){if(list)out+='</'+list+'>';if(next)out+='<'+next+'>';list=next}
+  const el=next?'li':(['p','h2','blockquote'].includes(tag)?tag:'p')
+  out+='<'+el+'>'+ (runs.map(([s,flags])=>{
+   let text=escape(s).replaceAll('\n','<br>')
+   for(const [bit,t] of [[1,'b'],[2,'i'],[4,'u']])if(flags&bit)text='<'+t+'>'+text+'</'+t+'>'
+   return text
+  }).join('')||'<br>')+'</'+el+'>'
+ }
+ return out+(list?'</'+list+'>':'')
+}
+export const mediaURL=m=>'https://academia-hotel-studio.aderpil21.workers.dev/media/'+m.id
+function carousel(items){
+ return '<div data-album role="region" aria-label="Галерея новости"><div style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:16px">'+items.map((m,i)=>{
+ const alt=escape(m.caption||'Слайд '+(i+1))
+ const attrs=' src="'+mediaURL(m)+'" style="width:100%;height:clamp(210px,54vw,460px);object-fit:contain;display:block;background:#f3f5f8"'
+ return '<figure style="min-width:100%;margin:0;scroll-snap-align:start">'+(m.kind==='photo'?'<img loading="lazy" alt="'+alt+'"'+attrs+'>':'<video controls playsinline preload="none" aria-label="'+alt+'"'+attrs+'></video>')+'<figcaption style="padding:10px 0">'+escape(m.caption)+'</figcaption></figure>'
+ }).join('')+'</div>'+(items.length>1?'<div style="display:flex;justify-content:center;align-items:center;gap:18px;margin-bottom:16px"><button type="button" class="btn" aria-label="Назад">←</button><span aria-live="polite">1 / '+items.length+'</span><button type="button" class="btn" aria-label="Вперёд">→</button></div>':'')+'</div>'
+}
+export function activate(root){
+ for(const album of root.querySelectorAll('[data-album]')){
+  const track=album.firstElementChild,n=track.children.length
+  if(n<2)continue
+  const index=()=>Math.round(track.scrollLeft/track.clientWidth)
+  const move=d=>track.scrollTo({left:((index()+d+n)%n)*track.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+  album.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>move(i?1:-1))
+  track.onscroll=()=>{
+   const at=index()
+   album.querySelector('span').textContent=(at+1)+' / '+n
+   Array.from(track.children).forEach((item,i)=>{if(i!==at)item.querySelector('video')?.pause()})
+  }
+ }
 }
