@@ -138,7 +138,7 @@ export default {async fetch(req,env){
  }
  if(!id&&p==='/editor.html')return login('Войдите для доступа к новостям',401)
  if(id?.startsWith('n')){
- if(!['/','/editor.html','/session','/logout','/control/news','/assets/news.json','/assets/news.mjs','/assets/editor.mjs','/assets/session.mjs','/assets/site.css'].includes(p)&&!/^\/assets\/gallery\/\d\d\.webp$/.test(p))return page(403)
+ if(!['/','/editor.html','/session','/logout','/control/news','/assets/news.json','/assets/news.mjs','/assets/editor.mjs','/assets/news-album-v1.mjs','/assets/editor-album-v1.mjs','/assets/session.mjs','/assets/site.css'].includes(p)&&!/^\/assets\/gallery\/\d\d\.webp$/.test(p))return page(403)
  const editor=id.slice(1)
  if(['/logout','/control/news','/assets/news.json'].includes(p))return newsroom(p,editor,write?await req.text():p==='/logout'?'':undefined)
  const ok=await newsroom('/session',editor)
