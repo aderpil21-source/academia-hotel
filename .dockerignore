@@ -10,3 +10,7 @@
 !deploy/nginx.conf
 !deploy/staging-nginx.conf
 !deploy/start-staging.mjs
+!yandex-cards/
+!yandex-cards/**
+!robots.txt
+!sitemap.xml

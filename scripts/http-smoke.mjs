@@ -37,3 +37,9 @@ assert.equal((await request('/', { method: 'HEAD' })).status, 200);
 for (const path of ["/index.html","/rooms.html","/services.html","/offers.html","/guests.html","/news.html","/about.html","/contacts.html","/booking.html","/single-room.html","/double-room.html","/comfort-room.html"]) {
   assert.equal((await request(path)).status, 200, path);
 }
+
+for (const [path, mime] of [['/robots.txt', /text\/plain/], ['/sitemap.xml', /xml/], ['/yandex-cards/01-standard-27.png', /image\/png/]]) {
+  const response = await request(path);
+  assert.equal(response.status, 200, path);
+  assert.match(response.headers.get('content-type'), mime, path);
+}
