@@ -38,7 +38,7 @@ function openPost(id){
  else el.value=a[el.name]||''
  fields.id.readOnly=!!base
  $('archive').disabled=!base
- info();list();status(drafts[id]?'Локальная версия':'Опубликованная версия')
+ versions();info();list();status(drafts[id]?'Локальная версия':'Опубликованная версия')
 }
 function create(a={}){
  const id=uid()
@@ -110,3 +110,41 @@ try{
  const id=Object.keys(drafts)[0]||posts[0]?.id
  if(id)openPost(id);else create()
 }catch{status('Не удалось открыть список. Обновите страницу.')}
+
+const historyKey=()=>storage+'-history-'+current
+function versions(){
+ const panel=$('versions')
+ panel.replaceChildren()
+ const versions=JSON.parse(localStorage.getItem(storage+'-history-'+current)||'[]')
+ for(const v of versions){
+  const b=document.createElement('button')
+  b.textContent='Открыть копию · '+new Date(v.time).toLocaleString('ru-RU')
+  b.onclick=()=>create(v.article)
+  panel.append(b)
+ }
+}
+$('checkpoint').onclick=()=>{
+ try{
+  const prev=JSON.parse(localStorage.getItem(historyKey())||'[]')
+  localStorage.setItem(historyKey(),JSON.stringify([{article:read(),time:Date.now()},...prev].slice(0,10)))
+  versions();status('Версия сохранена')
+ }catch{status('Не хватает места. Скачайте черновик.')}
+}
+$('export').onclick=()=>{
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(read())],{type:'application/json'}))
+ link.download='hotel-draft.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+$('import').onchange=async e=>{
+ const file=e.target.files[0]
+ if(!file)return
+ try{
+  if(file.size>150000)throw Error()
+  const a=JSON.parse(await file.text())
+  if(!a||Array.isArray(a)||typeof a!=='object'||Object.values(a).some(v=>typeof v!=='string'&&typeof v!=='boolean'))throw Error()
+  validate([{...a,id:uid(),title:a.title||'-',lead:a.lead||'-',category:a.category||'-',body:a.body||'-',alt:a.alt||'-',button:a.button||'-'}])
+  create(a)
+  status('Создана локальная копия. Проверьте поля перед публикацией.')
+ }catch{status('Проверьте файл черновика. Поддерживается JSON редактора до 150 КБ.')}
+ finally{e.target.value=''}
+}

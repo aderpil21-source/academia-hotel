@@ -129,6 +129,10 @@ try {
     el('clone').click()
     el('title').value='Проверка редактора'
     el('title').dispatchEvent(new Event('input',{bubbles:true}))
+    el('checkpoint').click()
+    if(!el('versions').firstChild)return 'checkpoint'
+    el('versions').firstChild.click()
+    if(el('title').value!=='Проверка редактора')return 'restore'
     el('preview').click()
     if(!el('modal').open||!el('view').textContent.includes('Проверка редактора'))return 'preview'
     el('close').click()
