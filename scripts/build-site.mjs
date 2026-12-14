@@ -1,3 +1,4 @@
+import {publish} from "./news-build.mjs";
 import {cp, mkdir, readdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {resolve, join, relative, isAbsolute} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -29,6 +30,7 @@ export async function buildSite(source = '.', destination = 'site') {
   const data = JSON.parse(snapshot);
   if (!Array.isArray(data.own) || !Array.isArray(data.external)) throw new Error('Invalid public review export');
   await writeFile(join(output, 'assets/published-reviews.json'), snapshot);
+  if ((await readdir(output)).includes("news.html")) await publish(output);
   console.log('Public site built with same-origin review snapshot');
 }
 

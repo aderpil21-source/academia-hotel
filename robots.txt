@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: http://ranepa-hotel.ru/sitemap.xml
+Sitemap: https://ranepa-hotel.ru/sitemap.xml

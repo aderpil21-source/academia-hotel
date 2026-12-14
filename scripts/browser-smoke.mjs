@@ -115,6 +115,31 @@ try {
   }
   assert.equal(catalogDestination, true, 'Catalog booking button did not preserve room type');
   console.log('Catalog booking routes to the matching room request');
+  await openPage('/editor.html','#list button')
+  const editor=await command('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{
+    const el=id=>document.getElementById(id)
+    const source=await (await fetch('assets/news.json')).text()
+    const content=btoa(unescape(encodeURIComponent(source)))
+    let saved
+    window.confirm=()=>true
+    window.fetch=async(url,params)=> {
+      if(params.method==='PUT')saved=JSON.parse(params.body)
+      return Response.json({sha:'before',content})
+    }
+    el('clone').click()
+    el('title').value='Проверка редактора'
+    el('title').dispatchEvent(new Event('input',{bubbles:true}))
+    el('preview').click()
+    if(!el('modal').open||!el('view').textContent.includes('Проверка редактора'))return 'preview'
+    el('close').click()
+    el('key').value='fixture'
+    el('publish').click()
+    for(let i=0;i<50&&!saved;i++)await new Promise(r=>setTimeout(r,20))
+    if(saved?.sha!=='before'||el('key').value||!decodeURIComponent(escape(atob(saved.content))).includes('Проверка редактора'))return el('status').textContent
+    return 'ok'
+  })()`})
+  assert.equal(editor.result.value,'ok',editor.exceptionDetails?.exception?.description)
+  console.log('News editor preview and simulated publication passed')
 } finally {
   socket.close();
 }
