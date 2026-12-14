@@ -1,0 +1,35 @@
+name: Private studio
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['internal/**', 'assets/**', '*.html', 'scripts/private-build.mjs', '.github/workflows/studio-github.yml']
+permissions:
+  contents: read
+concurrency:
+  group: private-studio
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test && node scripts/private-build.mjs
+      - run: npx --yes wrangler@4.173.1 deploy --config internal/github.toml --dry-run
+      - name: Deploy only with dedicated studio credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STUDIO_CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Studio NOT deployed. Dedicated credentials required."
+            exit 0
+          fi
+          npx --yes wrangler@4.173.1 deploy --config internal/github.toml

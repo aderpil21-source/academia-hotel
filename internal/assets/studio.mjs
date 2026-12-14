@@ -1,3 +1,4 @@
+import {review} from './session.mjs'
 import {design,pages,roles,groups,palette,photos} from './design.mjs'
 if(top!==self){document.body.replaceChildren();throw Error('Frame blocked')}
 const $=id=>document.getElementById(id),frame=$('preview'),key='studio-1'
@@ -190,6 +191,7 @@ $('confirm').onclick=async()=>{
   const f=await request(api+'?ref=main')
   const live=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content),c=>c.charCodeAt(0))))
   if(json(base)!==json(live))throw Error('На сайте есть более свежие правки. Скачайте свою копию перед обновлением.')
+  if(f.manual){result.textContent='Ожидает подтверждения в GitHub';return review('studio',outgoing)}
   let binary=''
   for(const byte of new TextEncoder().encode(json(outgoing)))binary+=String.fromCharCode(byte)
   await request(api,{method:'PUT',body:json({message:'Publish hotel studio changes',sha:f.sha,branch:'main',content:btoa(binary)})})

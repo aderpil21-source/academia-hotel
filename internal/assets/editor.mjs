@@ -1,3 +1,4 @@
+import {review} from './session.mjs'
 if(window.top!==window.self){document.body.replaceChildren();throw Error("Frame blocked")}
 import {validate,links,render,ordered} from './news.mjs'
 const $=id=>document.getElementById(id)
@@ -91,6 +92,7 @@ async function save(remove){
   const old=live.find(x=>x.id===a.id)||null
   if(JSON.stringify(old)!==JSON.stringify(base)||remove&&!old)throw Error('Статья изменилась или адрес занят. Сохраните копию и обновите страницу.')
   const next=validate(remove?live.filter(x=>x.id!==a.id):old?live.map(x=>x.id===a.id?a:x):[a,...live])
+  if(file.manual){status('Ожидает подтверждения в GitHub');return review('news',next)}
   let binary=''
   for(const byte of new TextEncoder().encode(JSON.stringify(next,null,2)+'\n'))binary+=String.fromCharCode(byte)
   await request(api,{method:'PUT',body:JSON.stringify({sha:file.sha,branch:'main',message:(remove?'Archive ':'Publish ')+a.id,content:btoa(binary)})})
