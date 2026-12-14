@@ -5,7 +5,9 @@
       "rating": 4.5,
       "maxRating": 5,
       "url": "https://yandex.com/maps/org/akademicheskaya/1815054122/reviews/",
-      "observedAt": "2026-12-11"
+      "observedAt": "2026-12-13",
+      "reviewCount": 607,
+      "ratingCount": 1390
     },
     {
       "source": "TopHotels",
@@ -229,6 +231,12 @@
       "coverage": "cached_count_only_overlaps_2gis",
       "url": "https://otello.ru/hotel/70000001018563837/reviews",
       "observedAt": "2026-12-11"
+    },
+    "Яндекс Карты": {
+      "reportedCount": 607,
+      "ratingCount": 1390,
+      "coverage": "aggregate_and_partial_text_without_individual_ratings",
+      "observedAt": "2026-12-13"
     }
   }
 }
