@@ -2,7 +2,7 @@ const exit=document.createElement('button')
 exit.textContent='Выйти'
 document.querySelector('header').append(exit)
 async function logout(){
- try{await fetch('/logout',{method:'POST'})}finally{location.replace('/')}
+ try{await fetch('/logout',{method:'POST'})}finally{location.replace(location.hostname==='127.0.0.1'?'/':'/cdn-cgi/access/logout')}
 }
 exit.onclick=logout
 let timer
