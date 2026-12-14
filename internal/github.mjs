@@ -13,9 +13,9 @@ const start='<form method="post" action="/auth/start"><button>Войти чер�
 const finish='<form method="post" action="/auth/finish"><button>Я подтвердил вход</button></form>'
 const key=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
 async function github(path,data){
- const r=await fetch('https://github.com/login/'+path,{method:'POST',headers:{Accept:'application/json','User-Agent':'hotel-studio'},body:new URLSearchParams({client_id,...data}),redirect:'error',signal:AbortSignal.timeout(8000)})
- if(!r.ok)throw Error()
- return r.json()
+ const r=await fetch('https://github.com/login/'+path,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json','User-Agent':'hotel-studio'},body:new URLSearchParams({client_id,...data}).toString(),redirect:'error',signal:AbortSignal.timeout(8000)})
+ if(!r.ok)return {failure:'HTTP '+r.status}
+ return r.json().catch(()=>({failure:'format'}))
 }
 export class StudioSession{
  constructor(ctx){this.db=ctx.storage}
@@ -25,8 +25,8 @@ export class StudioSession{
  const db=this.db
  if(path==='/logout'){await db.deleteAll();return page(204,'','')}
  if(path==='/auth/start'){
- const d=await github('device/code',{})
- if(!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(d.user_code)||!d.device_code||!(d.expires_in>0))throw Error()
+ const d=await github('device/code',{}).catch(()=>({failure:'network'}))
+ if(!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(d.user_code)||!d.device_code||!(d.expires_in>0))return page(503,'GitHub · '+(d.failure||(['device_flow_disabled','incorrect_client_credentials','rate_limit_exceeded'].includes(d.error)?d.error:'code unavailable'))+start)
  const until=Date.now()+Math.min(900,d.expires_in)*1000
  const delay=Math.max(5,Number(d.interval)||5)*1000
  await db.setAlarm(until)
@@ -63,6 +63,7 @@ export class StudioSession{
  }
 }
 export default {async fetch(req,env){
+ let stage=1
  try{
  const {pathname:p,origin}=new URL(req.url)
  const post=['/auth/start','/auth/finish','/logout'].includes(p)
@@ -70,10 +71,13 @@ export default {async fetch(req,env){
  let id=req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-studio=([a-f0-9]{64})(?:;|$)/)?.[1]
  if(p==='/auth/start'){
  if(!(await env.LOGIN_LIMIT.limit({key:req.headers.get('CF-Connecting-IP')||'unknown'})).success)return page(429,'Повторите через минуту')
+ stage=2
  id=key()
  }
  if(!id)return p==='/'?page(200,start):page(401,start)
+ stage=3
  const stub=env.SESSIONS.get(env.SESSIONS.idFromName(id))
+ stage=4
  const check=await stub.fetch(origin+(post?p:'/session'),{method:post?'POST':'GET',headers:{'X-Session':id}})
  if(post||check.status!==204)return check
  const type=p.match(/^\/control\/(studio|news)$/)?.[1]
@@ -84,5 +88,5 @@ export default {async fetch(req,env){
  return Response.json({content,sha,manual:true},{headers:{'Cache-Control':'no-store'}})
  }
  return serve(req,{ASSETS:env.ASSETS},{role:'owner',sub:String(owner)})
- }catch{return page(503,'Сервис временно недоступен. '+start)}
+ }catch{return page(503,'Сервис временно недоступен. Код S'+stage+start)}
 }}
