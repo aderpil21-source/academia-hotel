@@ -140,8 +140,77 @@ async function storageInfo(){
  }catch{}
 }
 storageInfo()
-rich.onpaste=e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}
+document.addEventListener('paste',e=>{
+ const pictures=Array.from(e.clipboardData.files).filter(file=>file.type.startsWith('image/'))
+ if(!pictures.length||box.open||$('modal').open)return
+ e.preventDefault();upload(pictures)
+},true)
+rich.onpaste=e=>{if(e.defaultPrevented)return;e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}
+const removed=[]
+function organize(){
+ const holder=$('organize'),stash=$('removed')
+ holder.replaceChildren();stash.replaceChildren()
+ const blocks=readBlocks()
+ function apply(){
+  savedRange=null;rich.innerHTML=format(blocks);form.oninput()
+ }
+ function move(i,j){
+  if(i===j||j<0||j>=blocks.length)return
+  blocks.splice(j,0,blocks.splice(i,1)[0]);apply()
+ }
+ blocks.forEach((b,i)=>{
+  const row=document.createElement('div')
+  row.className='tools';row.draggable=true
+  row.ondragstart=e=>e.dataTransfer.setData('application/x-paragraph',String(i))
+  row.ondragover=e=>e.preventDefault()
+  row.ondrop=e=>{e.preventDefault();const from=e.dataTransfer.getData('application/x-paragraph');if(from&&blocks[Number(from)])move(Number(from),i)}
+  const caption=document.createElement('span')
+  caption.style.cssText='flex:1;min-width:100px;overflow-wrap:anywhere'
+  caption.textContent=(i+1)+' · '+(plain([b]).slice(0,42)||'Пустая строка')
+  const up=button('↑',()=>move(i,i-1)),down=button('↓',()=>move(i,i+1))
+  up.disabled=!i;down.disabled=i===blocks.length-1
+  up.setAttribute('aria-label','Выше');down.setAttribute('aria-label','Ниже')
+  row.append(caption,up,down,button(b.tag==='blockquote'?'Обычный текст':'Врезка',()=>{b.tag=b.tag==='blockquote'?'p':'blockquote';apply()}),button('Убрать',()=>{removed.push({b,i});blocks.splice(i,1);apply()}))
+  holder.append(row)
+ })
+ removed.forEach(({b,i},j)=>stash.append(button('Вернуть · '+plain([b]).slice(0,36),()=>{blocks.splice(i,0,b);removed.splice(j,1);apply()})))
+}
+$('organize').parentElement.ontoggle=organize
 rich.ondrop=e=>e.preventDefault()
+$('library').ontoggle=()=>{
+ const panel=$('reuse')
+ panel.replaceChildren()
+ if(!$('library').open)return
+ const known=new Set()
+ for(const post of posts)for(const m of post.media||[]){
+  if(known.has(m.id))continue
+  known.add(m.id)
+  const add=button('+ '+(m.caption||post.title).slice(0,40),()=>{
+   if(media.length>=12||media.some(x=>x.id===m.id)){status('Проверьте количество слайдов и повторы');return}
+   media.push({...m});draw();form.oninput()
+  })
+  add.style.maxWidth='185px'
+  if(m.kind==='photo'){
+   const img=new Image()
+   img.alt=m.caption;img.loading='lazy';img.src=mediaURL(m)
+   img.style.cssText='width:100%;height:90px;object-fit:contain;display:block'
+   add.prepend(img)
+  }else add.prepend('Видео · ')
+  panel.append(add)
+ }
+ if(!known.size)panel.textContent='После публикации здесь появятся загруженные фото и видео'
+}
+$('takePhoto').onclick=async()=>{
+ const id=current
+ try{
+  const url=new URL($('imageLink').value)
+  if(url.origin!=='https://ranepa-hotel.ru'||!/^\/assets\/[a-zA-Z0-9_/-]+\.(png|jpe?g|webp)$/i.test(url.pathname)||url.search||url.username||url.password)throw Error()
+  const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(15000)})
+  if(!r.ok||Number(r.headers.get('Content-Length'))>25*1048576)throw Error()
+  const photo=await r.blob()
+  if(id===current){$('imageLink').value='';await upload([photo])}
+ }catch{status('Проверьте адрес фото на ranepa-hotel.ru или скачайте снимок и выберите файл')}
+}
 function draw(){
  const panel=$('slides')
  panel.replaceChildren()
@@ -218,7 +287,7 @@ function list(){
  for(const id of new Set([...Object.keys(drafts),...ordered(posts).map(a=>a.id)])){
   const a=drafts[id]?.article||post(id)
   const state=drafts[id]?.state||'На сайте'
-  if($('filter').value&&state!==$('filter').value||![a.title,a.category,a.body].join(' ').toLowerCase().includes($('search').value.toLowerCase()))continue
+  if($('filter').value&&state!==$('filter').value||![a.title,a.category,a.tags,a.body].join(' ').toLowerCase().includes($('search').value.toLowerCase()))continue
   const b=document.createElement('button')
   b.textContent=state+' · '+(a.title||'Новая статья')
   b.setAttribute('aria-current',String(id===current))
@@ -228,6 +297,7 @@ function list(){
 }
 function info(){
  const a=read()
+ if($('organize').parentElement.open)organize()
  $('count').textContent=a.body.length+' знаков · '+Math.max(1,Math.ceil(a.body.trim().split(/\s+/).length/180))+' мин чтения'
  $('photo').hidden=!a.cover
  if(a.cover)$('photo').src='assets/gallery/'+a.cover+'.webp'
@@ -235,6 +305,8 @@ function info(){
 function openPost(id){
  savedRange=null
  current=id
+ removed.length=0
+ $('imageLink').value=''
  const a=drafts[id]?.article||post(id)
  base=drafts[id]?drafts[id].base:post(id)||null
  media=structuredClone(a.media||[])
@@ -244,6 +316,8 @@ function openPost(id){
  else el.value=a[el.name]||''
  fields.id.readOnly=!!base
  $('archive').disabled=!base
+ $('shareVK').hidden=!base
+ if(base)$('shareVK').href='https://vk.com/share.php?url='+encodeURIComponent('https://ranepa-hotel.ru/news.html?article='+base.id)
  versions();info();list();status(drafts[id]?'Локальная версия':'Опубликованная версия')
 }
 function create(a={}){

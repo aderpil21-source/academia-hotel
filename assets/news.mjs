@@ -1,3 +1,18 @@
+export function player(raw){
+ if(!raw||typeof raw!=='string'||raw.length>600)return ''
+ try{
+  const u=new URL(raw)
+  if(u.protocol!=='https:'||u.username||u.password||u.port)return ''
+  if(['vk.com','vkvideo.ru','m.vk.com','vk.ru'].includes(u.hostname)){
+   const ids=u.pathname.match(/^\/video(-?\d+)_(\d+)\/?$/)
+   const [oid,id]=ids?ids.slice(1):u.pathname==='/video_ext.php'?[u.searchParams.get('oid'),u.searchParams.get('id')]:[]
+   if(/^-?\d+$/.test(oid)&&/^\d+$/.test(id))return 'https://vk.com/video_ext.php?oid='+oid+'&id='+id
+  }
+  const m=u.pathname.match(/^\/(?:video|play\/embed)\/([a-z0-9_-]+)\/?$/i)
+  if(u.hostname==='rutube.ru'&&m)return 'https://rutube.ru/play/embed/'+m[1]+'/'
+ }catch{}
+ return ''
+}
 export const sizes=[12,14,16,18,20,24,28,32,36]
 export function safeLink(raw){
  if(typeof raw!=='string'||raw.length>2048||/[\s\\\u0000-\u001f\u007f]|%0[ad]/i.test(raw))return ''
@@ -16,6 +31,8 @@ export function validate(list){
  for(const a of list){
   if(!/^[a-z][a-z0-9-]{0,59}$/.test(a.id||'')||ids.has(a.id)||typeof a.id!=='string')throw Error('Проверьте адрес статьи')
   ids.add(a.id)
+  if(a.tags!==undefined&&(typeof a.tags!=='string'||a.tags.length>180))throw Error('До 180 знаков в тегах')
+  if(a.videoURL!==undefined&&a.videoURL!==''&&!player(a.videoURL))throw Error('Добавьте прямую ссылку VK Видео или RUTUBE')
   if(a.media!==undefined){
    if(!Array.isArray(a.media)||a.media.length>12)throw Error('До 12 слайдов')
    for(const m of a.media)if(typeof m.id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(m.id)||!['video','photo'].includes(m.kind)||typeof m.caption!=='string'||m.caption.length>180||Object.keys(m).some(k=>!['caption','id','kind'].includes(k)))throw Error('Проверьте слайды')
@@ -32,7 +49,7 @@ export function validate(list){
    const v=a[key]??''
    if(typeof v!=='string'||v.length>max||(['title','category','lead','body'].includes(key)&&!v.trim()))throw Error('Проверьте обязательные поля и длину текста')
   }
-  if(Object.keys(a).some(k=>![...Object.keys(fields),'media','blocks','id','target','date','cover','pinned'].includes(k)))throw Error('Неизвестное поле')
+  if(Object.keys(a).some(k=>![...Object.keys(fields),'tags','videoURL','media','blocks','id','target','date','cover','pinned'].includes(k)))throw Error('Неизвестное поле')
   if(!links.includes(a.target)||a.target&&!a.button.trim()||typeof a.pinned!=='boolean')throw Error('Проверьте кнопку и закрепление')
   if(a.cover!==''&&(!/^(0[1-9]|[1-3]\d|4[0-4])$/.test(a.cover)||!a.alt?.trim()))throw Error('Добавьте описание фотографии')
   if(a.date!==''&&(!/^\d{4}-\d\d-\d\d$/.test(a.date)||!Number.isFinite(Date.parse(a.date))||new Date(a.date).toISOString().slice(0,10)!==a.date))throw Error('Проверьте дату')
@@ -47,8 +64,10 @@ export function render(a,full=false){
  const photo=a.media?.find(m=>m.kind==='photo')
  const image=full&&a.media?.length?carousel(a.media):!full&&photo?'<img loading="lazy" style="width:100%;height:auto;border-radius:16px" src="'+mediaURL(photo)+'" alt="'+e(photo.caption)+'">':a.cover?'<img loading="lazy" style="width:100%;height:auto;border-radius:16px" src="assets/gallery/'+a.cover+'.webp" alt="'+e(a.alt)+'">':''
  const meta='<span class="tag">'+e(a.category)+'</span> '+(a.date?'<time>'+a.date.split('-').reverse().join('.')+'</time>':'')
+ const tags=(a.tags||'').split(',').map(s=>s.trim()).filter(Boolean).map(s=>'<a style="color:#a00f33;text-decoration:underline;margin-right:12px" href="news.html?tag='+encodeURIComponent(s)+'">'+e(s)+'</a>').join('')
+ const video=a.videoURL?'<p><button type="button" class="btn" data-player="'+e(player(a.videoURL))+'">Смотреть видео · '+(player(a.videoURL).includes('rutube.ru')?'RUTUBE':'VK Видео')+'</button></p>':''
  if(!full)return '<article class="place">'+image+meta+'<b>'+e(a.title)+'</b><p>'+e(a.lead)+'</p><a href="news-'+a.id+'.html">Читать →</a></article>'
- return '<article style="max-width:760px;margin:auto;overflow-wrap:anywhere">'+meta+'<h1 style="font-size:clamp(28px,5vw,52px);line-height:1.12">'+e(a.title)+'</h1><p class="intro">'+e(a.lead)+'</p>'+image+(a.blocks?format(a.blocks):a.body.split(/\n\s*\n/).map(x=>x.startsWith('## ')?'<h2 style="font-size:1.5em">'+e(x.slice(3))+'</h2>':'<p style="white-space:pre-line">'+e(x)+'</p>').join(''))+(a.author?'<p>'+e(a.author)+'</p>':'')+(a.target?'<a class="btn" href="'+a.target+'">'+e(a.button)+'</a>':'')+'<p><a href="news.html">← Все новости</a></p></article>'
+ return '<article style="max-width:760px;margin:auto;overflow-wrap:anywhere">'+meta+'<h1 style="font-size:clamp(28px,5vw,52px);line-height:1.12">'+e(a.title)+'</h1><p class="intro">'+e(a.lead)+'</p>'+image+(a.blocks?format(a.blocks):a.body.split(/\n\s*\n/).map(x=>x.startsWith('## ')?'<h2 style="font-size:1.5em">'+e(x.slice(3))+'</h2>':'<p style="white-space:pre-line">'+e(x)+'</p>').join(''))+video+(tags?'<p>'+tags+'</p>':'')+(a.author?'<p>'+e(a.author)+'</p>':'')+(a.target?'<a class="btn" href="'+a.target+'">'+e(a.button)+'</a>':'')+'<p><a href="news.html">← Все новости</a></p></article>'
 }
 
 export const plain=blocks=>blocks.map(b=>b.runs.map(r=>r[0]).join('')).join('\n\n')
@@ -78,6 +97,14 @@ function carousel(items){
  }).join('')+'</div>'+(items.length>1?'<div style="display:flex;justify-content:center;align-items:center;gap:18px;margin-bottom:16px"><button type="button" class="btn" aria-label="Назад">←</button><span aria-live="polite">1 / '+items.length+'</span><button type="button" class="btn" aria-label="Вперёд">→</button></div>':'')+'</div>'
 }
 export function activate(root){
+ for(const btn of root.querySelectorAll('button[data-player]'))btn.onclick=()=>{
+  const src=player(btn.dataset.player)
+  if(!src)return
+  const frame=document.createElement('iframe')
+  frame.src=src;frame.title='Видео к новости';frame.allowFullscreen=true
+  frame.referrerPolicy='no-referrer';frame.style.cssText='width:100%;aspect-ratio:16/9;border:0;border-radius:12px'
+  btn.replaceWith(frame)
+ }
  for(const album of root.querySelectorAll('[data-album]')){
   const track=album.firstElementChild,n=track.children.length
   if(n<2)continue

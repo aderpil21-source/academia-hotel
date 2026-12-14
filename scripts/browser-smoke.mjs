@@ -141,6 +141,7 @@ try {
       if(params.method==='PUT')saved=JSON.parse(params.body)
       return Response.json({sha:'before',content})
     }
+    if(!el('library')||!el('organize'))return 'missing block controls'
     if(!el('rich').isContentEditable||el('bar').children.length<8||!el('files').multiple)return 'missing visual tools'
     el('clone').click()
     el('rich').focus()

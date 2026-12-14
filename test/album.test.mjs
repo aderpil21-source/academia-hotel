@@ -24,3 +24,11 @@ test('inline formatting safely persists links, sizes and legacy runs',()=>{
  }
  assert.throws(()=>validate([make('/rooms.html',94)]))
 })
+
+test('provider URLs are restricted and tags escaped',()=>{
+ const a={...posts[0],tags:'Отель, <гости>',videoURL:'https://vkvideo.ru/video-99_500'}
+ assert.match(render(a,true),/data-player="https:\/\/vk.com\/video_ext.php/)
+ assert.match(render(a,true),/&lt;гости&gt;/)
+ assert.match(render({...a,videoURL:'https://rutube.ru/video/test123/'},true),/play\/embed\/test123/)
+ assert.throws(()=>validate([{...a,videoURL:'https://example.com/video-99_500'}]))
+})

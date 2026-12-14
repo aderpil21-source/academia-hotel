@@ -28,7 +28,7 @@ export async function identity(req,env,keys=certs){
  if(!['owner','news','viewer'].includes(role))throw Error()
  return {role,sub:p.sub}
 }
-const headers={'Cache-Control':'private, no-store','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'self' about:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"}
+const headers={'Cache-Control':'private, no-store','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; connect-src 'self' https://ranepa-hotel.ru; style-src 'self' 'unsafe-inline'; frame-src 'self' about: https://vk.com https://rutube.ru; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"}
 function reply(status,data=null){return new Response(data,{status,headers:{...headers,'Content-Type':'application/json'}})}
 export async function serve(req,env,user){
  const {origin,pathname:path}=new URL(req.url)
