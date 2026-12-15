@@ -109,9 +109,10 @@ function showIndex(snapshot) {
   const index=describeIndex(snapshot);
   if(!index)return;
   document.querySelector('#hospitality-value').textContent=index.value.toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
-  document.querySelector('#hospitality-caption').textContent=index.sourceCount===null?'Средняя оценка подключённых площадок':'Средняя оценка · '+index.sourceCount+' источника';
+  document.querySelector('#hospitality-caption').textContent=index.sourceCount===null?'Средняя оценка подключённых площадок':'Средняя оценка · '+index.sourceCount+' '+({one:'источник',few:'источника',many:'источников'}[new Intl.PluralRules('ru').select(index.sourceCount)]||'источников');
   const date=document.querySelector('#hospitality-freshness');
-  if(date)date.textContent=(index.oldest&&index.newest?(index.oldest===index.newest?'Данные от '+index.oldest:'Данные за '+index.oldest+' — '+index.newest):'Дата части оценок не подтверждена')+(index.attention?' · требуется актуализация':'');
+  const formatDate=value=>value?.split('-').reverse().join('.');
+  if(date)date.textContent=(index.oldest&&index.newest?(index.oldest===index.newest?'Данные от '+formatDate(index.oldest):'Данные за '+formatDate(index.oldest)+' — '+formatDate(index.newest)):'Дата части оценок не подтверждена')+(index.attention&&index.oldest?' · часть оценок без подтверждённой даты':'');
   if(index.method==='provider')document.querySelector('.hospitality-method p').textContent='Индекс отражает среднюю оценку по данным подключённых площадок, приведённую к единой десятибалльной шкале.';
   document.querySelector('#hospitality-index').hidden=false;
 }
