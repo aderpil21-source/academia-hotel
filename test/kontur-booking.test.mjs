@@ -72,12 +72,12 @@ test('timeout preserves manual fallback and ignores late load', () => {
   assert.equal(called,0);
 });
 
-test('booking HTML has all containers, local loader, terms and fallback; vendor CSP scoped', async () => {
+test('booking HTML links directly to the official booking page and preserves manual fallback', async () => {
   const html=await readFile(new URL('../booking.html',import.meta.url),'utf8');
-  for(const id of ['kontur-search','kontur-rooms','kontur-calendar','kontur-mobile','book','booking-terms']) assert.equal(html.split('id="'+id+'"').length,2);
-  assert.match(html,/src="assets\/kontur-booking\.mjs\?v=2"/);
-  assert.doesNotMatch(html,/<script[^>]+src="https:\/\/bookonline24\.ru/);
-  assert.match(html,/script-src 'self' https:\/\/bookonline24\.ru https:\/\/gostinicza-akademicheskaya\.bookonline24\.ru;/);
+  for(const id of ['book','booking-terms','online-booking']) assert.equal(html.split('id="'+id+'"').length,2);
+  assert.ok(html.includes('href="'+HOTEL_PAGE+'">Проверить наличие номеров</a>'));
+  assert.doesNotMatch(html,/kontur-booking\.mjs|id="kontur-open"|id="kontur-panels"|id="kontur-fallback"|Контур\.Отель/);
+  assert.match(html,/script-src 'self';/);
   assert.doesNotMatch(html,/script-src[^;]*unsafe-inline|unsafe-eval/);
   const home=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.doesNotMatch(home,/bookonline24\.ru/);
