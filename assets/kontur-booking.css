@@ -12,3 +12,6 @@
  .kontur-card{padding:16px}
  .kontur-booking{margin-bottom:24px}
 }
+
+#kontur-fallback-frame{display:block;width:100%;height:clamp(680px,85vh,1050px);border:1px solid var(--line,#e3e5e9);border-radius:12px;background:#fff;margin:16px 0}
+.kontur-module:empty{display:none}
