@@ -17,7 +17,7 @@ test('HTML uses local assets and an external module', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(Buffer.byteLength(html) < 120_000);
   assert.match(html, /script-src 'self'/);
-  assert.match(html, /<script type="module" src="assets\/site\.js"><\/script>/);
+  assert.match(html, /<script type="module" src="assets\/site\.js(?:\?[^"]*)?"><\/script>/);
   assert.doesNotMatch(html, /data:image|<script\s*>|\son\w+=/i);
   for (const [, path] of html.matchAll(/(?:src|href)="(assets\/[^"]+)"/g)) {
     await access(new URL('../' + path.split('?')[0], import.meta.url));

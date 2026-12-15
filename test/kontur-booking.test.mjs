@@ -74,13 +74,14 @@ test('timeout preserves manual fallback and ignores late load', () => {
 
 test('booking HTML links directly to the official booking page without manual request', async () => {
   const html=await readFile(new URL('../booking.html',import.meta.url),'utf8');
-  for(const id of ['booking-terms','online-booking','chosen-room']) assert.equal(html.split('id="'+id+'"').length,2);
+  for(const id of ['booking-terms','online-booking']) assert.equal(html.split('id="'+id+'"').length,2);
   assert.ok(html.includes('href="'+HOTEL_PAGE+'">Проверить наличие номеров</a>'));
   assert.doesNotMatch(html,/kontur-booking\.mjs|id="kontur-open"|id="kontur-panels"|id="kontur-fallback"|id="book"|id="request"|Запрос администратору|Контур\.Отель/);
   assert.match(html,/script-src 'self';/);
   assert.doesNotMatch(html,/script-src[^;]*unsafe-inline|unsafe-eval/);
   const home=await readFile(new URL('../index.html',import.meta.url),'utf8');
-  assert.doesNotMatch(home,/bookonline24\.ru/);
+  assert.ok(home.includes('action="'+HOTEL_PAGE+'"'));
+  assert.doesNotMatch(home,/id="request"|Запросить номер/);
 });
 
 test('loading a script without rendering does not signal success; fallback appears', () => {
@@ -92,4 +93,12 @@ test('loading a script without rendering does not signal success; fallback appea
  f.expire();
  assert.equal(f.panels.hidden,true);
  assert.equal(f.frame.src,HOTEL_PAGE);
+});
+
+test('all public booking buttons go directly to the hotel booking page', async () => {
+  for (const page of ['index','rooms','offers','single-room','double-room','comfort-room','services','about','contacts','gallery','news','guests','booking']) {
+    const html = await readFile(new URL('../'+page+'.html',import.meta.url),'utf8');
+    assert.doesNotMatch(html,/href="(?:#booking|booking\.html(?:\?[^"]*)?)"|>Запросить номер</);
+    assert.ok(html.includes('href="'+HOTEL_PAGE+'"'),page);
+  }
 });

@@ -86,16 +86,15 @@ try {
       if (document.querySelector('#equipment-panel').hidden) throw Error('Equipment tab did not open');
       document.querySelector('[data-photo]').click();
       if (!document.querySelector('#photo-dialog').open) throw Error('Room photo did not open');
-      return document.querySelector('a[href="booking.html?room=double"]').getAttribute('href');
+      return [...document.querySelectorAll('a')].filter(a => a.textContent.trim() === 'Забронировать').every(a => a.href === 'https://gostinicza-akademicheskaya.bookonline24.ru/');
     })()`,
     returnByValue: true,
   });
-  assert.equal(room.result.value, 'booking.html?room=double', room.exceptionDetails?.exception?.description);
-  await openPage('/booking.html?room=double', '#chosen-room:not([hidden])');
+  assert.equal(room.result.value, true, room.exceptionDetails?.exception?.description);
+  await openPage('/booking.html', '#online-booking');
   const booking = await command('Runtime.evaluate', {
     expression: `(() => {
-      return document.querySelector('#chosen-room').textContent.includes('Двухместный стандарт') &&
-        document.querySelector('#online-booking a').href === 'https://gostinicza-akademicheskaya.bookonline24.ru/' &&
+      return document.querySelector('#online-booking a').href === 'https://gostinicza-akademicheskaya.bookonline24.ru/' &&
         !document.querySelector('#book') && !document.querySelector('#request');
     })()`,
     returnByValue: true,
@@ -103,21 +102,11 @@ try {
   assert.equal(booking.result.value, true, 'Room selection did not reach the direct booking page');
   console.log('Standalone room, photo dialog and booking selection passed');
   await openPage('/rooms.html', '[data-room]');
-  await command('Runtime.evaluate', {
-    expression: "setTimeout(() => document.querySelector('[data-room]').click(), 0)",
+  const catalog = await command('Runtime.evaluate', {
+    expression: `[...document.querySelectorAll('a[data-room]')].length === 3 && [...document.querySelectorAll('a[data-room]')].every(a => a.href === 'https://gostinicza-akademicheskaya.bookonline24.ru/')`,
     returnByValue: true,
   });
-  let catalogDestination = false;
-  for (let attempt = 0; attempt < 50 && !catalogDestination; attempt++) {
-    const current = await command('Runtime.evaluate', {
-      expression: "location.pathname === '/booking.html' && location.search === '?room=single' && Boolean(document.querySelector('#chosen-room:not([hidden])'))",
-      returnByValue: true,
-    });
-    catalogDestination = current.result.value;
-    if (!catalogDestination) await new Promise(resolve => setTimeout(resolve, 150));
-  }
-  assert.equal(catalogDestination, true, 'Catalog booking button did not preserve room type');
-  console.log('Catalog booking routes to the direct booking page');
+  assert.equal(catalog.result.value, true, 'Catalog booking links must lead to the official booking page');
   for(const path of ['/studio.html','/editor.html','/assets/studio-pages.json','/assets/studio.mjs','/assets/editor.mjs']){
     assert.equal((await fetch('http://127.0.0.1:8080'+path)).status,404,path)
   }
@@ -256,7 +245,10 @@ function exerciseGuestJourney() {
   const menu = find('#menu');
   menu.click();
   check(menu.getAttribute('aria-expanded') === 'true', 'Menu did not open');
-  find('#nav a[href="#booking"]').click();
+  const bookLink = find('#nav .mobile-book');
+  check(bookLink.href === 'https://gostinicza-akademicheskaya.bookonline24.ru/', 'Mobile booking link is wrong');
+  bookLink.addEventListener('click', event => event.preventDefault(), { once: true });
+  bookLink.click();
   check(menu.getAttribute('aria-expanded') === 'false', 'Menu did not close after navigation');
 
   menu.click();
@@ -271,18 +263,17 @@ function exerciseGuestJourney() {
   const departure = find('#depart');
   check(departure.value > arrival.value, 'Default checkout must follow arrival');
   arrival.value = '2099-12-31';
-  arrival.dispatchEvent(new Event('change'));
+  arrival.dispatchEvent(new Event('change', { bubbles: true }));
   check(departure.value === '2100-01-01', 'Checkout did not roll into the next year');
 
-  const room = find('[data-room]');
-  room.click();
-  const dialog = find('#request');
-  check(dialog.open, 'Booking dialog did not open');
-  check(find('#request-summary').textContent.includes(room.dataset.room), 'Room type missing in summary');
-  const email = new URL(find('#mail').href);
-  check(email.protocol === 'mailto:' && email.searchParams.get('body').includes(departure.value), 'Email request lost checkout date');
-  find('#request .close').click();
-  check(!dialog.open, 'Booking dialog did not close');
+  const room = find('a[data-room]');
+  const target = new URL(room.href);
+  check(target.origin === 'https://gostinicza-akademicheskaya.bookonline24.ru', 'Room link must lead directly to booking');
+  check(target.searchParams.get('fromDate') === '31.12.2099', 'Arrival was not transferred');
+  check(target.searchParams.get('toDate') === '01.01.2100', 'Checkout was not transferred');
+  check(target.searchParams.get('adultsCount') === find('#guests').value, 'Guest count was not transferred');
+  check(!find('#request'), 'Old booking request dialog remains');
+  check(find('#book').action === 'https://gostinicza-akademicheskaya.bookonline24.ru/', 'Search form destination is wrong');
 
   const launcher = find('.chat-launch');
   launcher.click();
@@ -292,7 +283,7 @@ function exerciseGuestJourney() {
   find('#chat-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   check(document.activeElement === launcher, 'Escape did not restore chat focus');
   check(find('#chat').hidden && launcher.getAttribute('aria-expanded') === 'false', 'Concierge did not close');
-  return 'Mobile menu, booking request and concierge passed';
+  return 'Mobile menu, booking links and concierge passed';
 }
 
 async function exerciseDesktopLayout(width) {
@@ -305,7 +296,7 @@ async function exerciseDesktopLayout(width) {
   if (document.documentElement.scrollWidth > width) throw new Error('Horizontal overflow at ' + width + 'px');
   const controls = [...document.querySelectorAll('#book input, #book select, #book > button')];
   const bounds = controls.map(control => control.getBoundingClientRect());
-  if (bounds.length !== 5 || bounds.some(rect => Math.abs(rect.top - bounds[0].top) > 1 || Math.abs(rect.height - bounds[0].height) > 1)) {
+  if (bounds.length !== 4 || bounds.some(rect => Math.abs(rect.top - bounds[0].top) > 1 || Math.abs(rect.height - bounds[0].height) > 1)) {
     throw new Error('Booking fields are not aligned at ' + width + 'px');
   }
   const cards = [...document.querySelectorAll('.room-price')];

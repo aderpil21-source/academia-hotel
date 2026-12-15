@@ -12,30 +12,35 @@ function closeMenu(restoreFocus = false) {
 document.addEventListener('click', event => {
   if (event.target instanceof Node && !nav.contains(event.target) && !menu.contains(event.target)) closeMenu();
 });
+const BOOKING_URL = 'https://gostinicza-akademicheskaya.bookonline24.ru/';
 const book = $('#book');
-const query = new URLSearchParams(location.search);
-const roomNames = {"single":"Одноместный стандарт","double":"Двухместный стандарт","comfort":"Двухместный повышенного комфорта"};
-const selectedRoom = Object.hasOwn(roomNames, query.get('room')) ? roomNames[query.get('room')] : '';
-if (book) {
-const next=nextDate;a.min=hotelDate();a.value=a.min;b.min=next(a.value);b.value=b.min;a.onchange=()=>{if(a.value){b.min=next(a.value);if(!b.value||b.value<b.min)b.value=b.min}};let chosen='';function showRequest(room){chosen=room||'';if(!book.reportValidity()||b.value<=a.value)return;let text=`Заезд: ${a.value}. Выезд: ${b.value}. Гостей: ${g.value}. Тариф: ${$('#rate').value}.`+(chosen?` Категория: ${chosen}.`:'');$('#request-summary').textContent=text;$('#mail').href='mailto:khotel-zf@ranepa.ru?subject='+encodeURIComponent('Запрос на бронирование')+'&body='+encodeURIComponent('Добрый день! Прошу уточнить наличие и стоимость номера.\n'+text+'\nСпасибо!');d.showModal()}$('#book').onsubmit=e=>{e.preventDefault();showRequest(selectedRoom)};$$('[data-room]').forEach(x=>x.onclick=()=>{if(x.dataset.room.includes('Одноместный'))g.value='1';if(x.dataset.room.includes('комфорт')&&g.value==='3')g.value='2';showRequest(x.dataset.room)});
-  const chosenLabel = $('#chosen-room');
-  if (chosenLabel && selectedRoom) {
-    chosenLabel.textContent = selectedRoom;
-    chosenLabel.hidden = false;
+if (book && a && b && g) {
+  a.min = hotelDate(); a.value = a.min;
+  b.min = nextDate(a.value); b.value = b.min;
+  a.onchange = () => {
+    if (!a.value) return;
+    b.min = nextDate(a.value);
+    if (!b.value || b.value < b.min) b.value = b.min;
+  };
+  const displayDate = value => value.split('-').reverse().join('.');
+  function destination() {
+    if (!a.value || !b.value || b.value <= a.value || !['1','2','3'].includes(g.value)) return BOOKING_URL;
+    const url = new URL(BOOKING_URL);
+    url.searchParams.set('fromDate', displayDate(a.value));
+    url.searchParams.set('toDate', displayDate(b.value));
+    url.searchParams.set('adultsCount', g.value);
+    return url.href;
   }
-} else {
-  const chosenLabel = $('#chosen-room');
-  if (chosenLabel && selectedRoom) {
-    chosenLabel.textContent = 'Выбранная категория: ' + selectedRoom + '. Укажите её на странице бронирования.';
-    chosenLabel.hidden = false;
-  }
-  $('[data-room]').forEach(button => {
-    const kind = Object.keys(roomNames).find(key => roomNames[key] === button.dataset.room);
-    if (!kind) return;
-    button.addEventListener('click', () => {
-      location.href = 'booking.html?' + new URLSearchParams({ room: kind });
-    });
+  book.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!book.reportValidity() || b.value <= a.value) return;
+    location.assign(destination());
   });
+  const updateRoomLinks = () => {
+    for (const link of $$('a[data-room]')) link.href = destination();
+  };
+  book.addEventListener('change', updateRoomLinks);
+  updateRoomLinks();
 }
 const requestClose = d?.querySelector('.close');
 if (requestClose) requestClose.onclick=()=>d.close();const chat = $('#chat');
@@ -65,7 +70,7 @@ function answer(s){s=s.toLowerCase();if(/администратор|челове
   }
 });
 
-const oldLinks = {"rooms":"rooms.html","services":"services.html","cafe":"services.html#cafe","offers":"offers.html","business":"offers.html#business","concierge":"guests.html#concierge","city":"guests.html#city","faq":"guests.html#faq","news":"news.html","about":"about.html","gallery":"about.html#gallery","reviews":"about.html#reviews","contacts":"contacts.html","booking":"booking.html","home":"index.html"};
+const oldLinks = {"rooms":"rooms.html","services":"services.html","cafe":"services.html#cafe","offers":"offers.html","business":"offers.html#business","concierge":"guests.html#concierge","city":"guests.html#city","faq":"guests.html#faq","news":"news.html","about":"about.html","gallery":"about.html#gallery","reviews":"about.html#reviews","contacts":"contacts.html","booking":BOOKING_URL,"home":"index.html"};
 const legacyAnchor = location.hash.slice(1);
 if ((location.pathname.endsWith('/') || location.pathname.endsWith('/index.html')) &&
     Object.hasOwn(oldLinks, legacyAnchor) && !document.getElementById(legacyAnchor)) {
