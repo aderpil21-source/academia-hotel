@@ -5,9 +5,9 @@
       "rating": 4.5,
       "maxRating": 5,
       "url": "https://yandex.com/maps/org/akademicheskaya/1815054122/reviews/",
-      "observedAt": "2026-12-13",
-      "reviewCount": 607,
-      "ratingCount": 1390
+      "observedAt": "2026-12-15",
+      "reviewCount": 608,
+      "ratingCount": 1391
     },
     {
       "source": "TopHotels",
@@ -38,9 +38,9 @@
       "rating": 4.8,
       "maxRating": 5,
       "url": "https://2gis.ru/kaliningrad/firm/70000001018563837/tab/reviews",
-      "observedAt": "2026-12-11",
+      "observedAt": "2026-12-15",
       "reviewCount": 36,
-      "ratingCount": 113
+      "ratingCount": 114
     }
   ],
   "reviews": [
@@ -211,9 +211,9 @@
       "observedAt": "2026-12-11"
     },
     "Яндекс Путешествия": {
-      "reportedCount": 608,
-      "observedAt": "2026-12-11",
-      "coverage": "search_index_cached"
+      "reportedCount": 609,
+      "observedAt": "2026-12-15",
+      "coverage": "search_index_cached_conflicting_counts_608_609"
     },
     "Островок": {
       "reportedCount": 17,
@@ -222,9 +222,9 @@
     },
     "2ГИС": {
       "reportedCount": 36,
-      "ratingCount": 113,
-      "coverage": "aggregate_only",
-      "observedAt": "2026-12-11"
+      "ratingCount": 114,
+      "coverage": "aggregate_and_partial_text_without_individual_ratings",
+      "observedAt": "2026-12-15"
     },
     "Отелло": {
       "reportedCount": 37,
@@ -233,10 +233,10 @@
       "observedAt": "2026-12-11"
     },
     "Яндекс Карты": {
-      "reportedCount": 607,
-      "ratingCount": 1390,
+      "reportedCount": 608,
+      "ratingCount": 1391,
       "coverage": "aggregate_and_partial_text_without_individual_ratings",
-      "observedAt": "2026-12-13"
+      "observedAt": "2026-12-15"
     }
   }
 }
