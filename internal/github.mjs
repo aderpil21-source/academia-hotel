@@ -101,7 +101,7 @@ export default {async fetch(req,env){
  if(p==='/feed'&&req.method==='GET')return newsroom('/feed')
  if(p==='/newsroom'&&req.method==='GET')return login()
  const write=p==='/control/news'&&req.method==='PUT'
- const account=['/newsroom','/team/create','/team/revoke'].includes(p)
+ const account=['/newsroom','/team/create','/team/factor','/team/revoke'].includes(p)
  if(write||account){
  if(req.headers.get('Origin')!==origin||req.method!==(write?'PUT':'POST'))return page(403)
  if(!req.headers.has('Content-Length')||Number(req.headers.get('Content-Length'))>(write?1300000:1024))return page(413)

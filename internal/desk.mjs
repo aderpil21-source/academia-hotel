@@ -1,3 +1,4 @@
+import {secret32,accept} from './totp.mjs'
 import {media,checkFiles} from './media.mjs'
 import {validate} from '../assets/news.mjs'
 import initial from '../assets/news.json' with {type:'json'}
@@ -6,10 +7,10 @@ const hex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).joi
 const random=()=>hex(crypto.getRandomValues(new Uint8Array(24)))
 const digest=async s=>hex(await crypto.subtle.digest('SHA-256',enc.encode(s)))
 const html=(s,status=200)=>new Response('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Редакция гостиницы</title><style>body{font:17px/1.6 system-ui;color:#29345b;margin:6vh auto;padding:0 20px;max-width:640px}button,input{font:inherit;border:1px solid #ccc;padding:9px;border-radius:8px;max-width:90%}button{background:#ca0f3e;color:white;cursor:pointer}form{margin:18px 0}code{overflow-wrap:anywhere;font-size:19px}</style><main>'+s+'</main></html>',{status,headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'private,no-store','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",'X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff'}})
-export const login=(msg='',status=200)=>html('<h1>Редакция новостей</h1>'+msg+'<form method="post" action="/newsroom"><label>Пароль редактора<br><input type="password" name="password" required autocomplete="current-password"></label> <button>Войти</button></form><p>Пароль выдаёт владелец сайта</p><a href="/">Вход для владельца</a>',status)
+export const login=(msg='',status=200)=>html('<h1>Редакция новостей</h1>'+msg+'<form method="post" action="/newsroom"><label>Пароль редактора<br><input type="password" name="password" required autocomplete="current-password"></label><p><label>Код из приложения, если подключён<br><input name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label></p> <button>Войти</button></form><p>Пароль выдаёт владелец сайта</p><a href="/">Вход для владельца</a>',status)
 const json=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}})
 function team(users,info=''){
- return html('<a href="/">← Студия</a><h1>Редакторы новостей</h1>'+info+'<p>Каждый редактор может создавать, менять и снимать новости с публикации. Передайте пароль лично и отдельно от ссылки.</p><p>Вход сотрудников <a href="/newsroom">/newsroom</a></p><form method="post" action="/team/create"><label>Имя или псевдоним <input required name="name" maxlength="40"></label> <button>Создать пароль</button></form>'+users.map(u=>'<form method="post" action="/team/revoke">'+u.name+' <button name="id" value="'+u.id+'">Отозвать доступ</button></form>').join(''))
+ return html('<a href="/">← Студия</a><h1>Редакторы новостей</h1>'+info+'<p>Каждый редактор может создавать, менять и снимать новости с публикации. Подключайте код вместе с редактором. Его текущий сеанс завершится. При потере телефона отзовите доступ и создайте новую запись.</p><p>Вход сотрудников <a href="/newsroom">/newsroom</a></p><form method="post" action="/team/create"><label>Имя или псевдоним <input required name="name" maxlength="40"></label> <button>Создать пароль</button></form>'+users.map(u=>(u.factor?'<p>'+u.name+' · '+(u.lastStep?'Двойная защита включена':'Ожидается первый вход с кодом')+'</p>':'<form method="post" action="/team/factor">'+u.name+' · Только пароль <button name="id" value="'+u.id+'">Подключить код из приложения</button></form>')+'<form method="post" action="/team/revoke">'+u.name+' <button name="id" value="'+u.id+'">Отозвать доступ</button></form>').join(''))
 }
 export async function desk(db,req){
  const path=new URL(req.url).pathname
@@ -29,15 +30,30 @@ export async function desk(db,req){
  await db.put('users',next)
  return html('<h1>Пароль для '+name+'</h1><p>Скопируйте сейчас. Повторно пароль не показывается. Не обновляйте страницу.</p><code>'+password+'</code><p><a href="/team">Готово</a></p>')
  }
+ if(path==='/team/factor'){
+  const id=(await req.formData()).get('id')
+  const u=users.find(x=>x.id===id)
+  if(!u||u.factor)return html('Подключение недоступно',409)
+  u.factor=secret32()
+  const sessions=(await db.get('sessions')||[]).filter(s=>s.user!==id)
+  await db.put({users,sessions})
+  return html('<h1>Защита входа · '+u.name+'</h1><p>На телефоне редактора откройте приложение-аутентификатор. Добавьте ключ вручную, укажите название «Академическая» и выберите код по времени.</p><code>'+u.factor+'</code><p>Ключ виден один раз. Не пересылайте его вместе с паролем. На устройстве редактора откройте /newsroom и введите пароль и шестизначный код. Для следующего входа дождитесь нового кода.</p><a href="/team">К редакторам</a>')
+ }
  if(path==='/team/revoke'){
  const id=(await req.formData()).get('id')
  await db.put('users',users.filter(u=>u.id!==id))
  return Response.redirect(new URL('/team',req.url),303)
  }
  if(path==='/newsroom'){
- const hash=await digest(String((await req.formData()).get('password')||'').trim())
+ const form=await req.formData()
+ const hash=await digest(String(form.get('password')||'').trim())
  const u=users.find(u=>u.hash===hash)
- if(!u)return login('Проверьте пароль',401)
+ if(!u)return login('Проверьте пароль и код',401)
+ if(u.factor){
+  const valid=await accept(u,String(form.get('otp')||''),Date.now())
+  await db.put('users',users)
+  if(!valid)return login('Проверьте пароль и код. После пяти ошибок подождите минуту',401)
+ }
  const id=random()
  const now=Date.now()
  const sessions=(await db.get('sessions')||[]).filter(s=>s.until>now&&s.user!==u.id)
