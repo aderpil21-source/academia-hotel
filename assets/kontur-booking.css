@@ -1,0 +1,14 @@
+/* Scoped to the online-booking area; original hotel theme and forms stay intact. */
+.kontur-booking{margin-top:24px;margin-bottom:32px}
+.kontur-card{background:#fff;border:1px solid var(--line,#e3e5e9);border-radius:16px;padding:clamp(16px,3vw,32px);box-shadow:0 15px 50px #171f2914;min-width:0}
+.kontur-card h2,.kontur-card h3{color:#29345B}
+.kontur-card #kontur-open{white-space:normal;max-width:100%;margin-bottom:12px}
+.kontur-card #kontur-status{margin:0 0 16px}
+.kontur-card [hidden]{display:none!important}
+.kontur-module{max-width:100%;min-width:0;overflow-x:auto;margin:12px 0 24px}
+#kontur-search,#kontur-calendar{margin-inline:auto}
+@media(max-width:575px){
+ .kontur-card #kontur-open{width:100%}
+ .kontur-card{padding:16px}
+ .kontur-booking{margin-bottom:24px}
+}
