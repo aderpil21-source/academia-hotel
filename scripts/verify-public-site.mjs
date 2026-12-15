@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 export async function verifyPublicSite(base = 'https://ranepa-hotel.ru/', request = fetch) {
   const origin = new URL(base);
   assert.equal(origin.protocol, 'https:', 'Public monitoring requires HTTPS');
-  const paths = ['index.html', 'about.html', 'rooms.html', 'booking.html', 'single-room.html', 'double-room.html', 'comfort-room.html', 'services.html', 'offers.html', 'guests.html', 'news.html', 'contacts.html', 'gallery.html', 'feedback.html', 'feedback-qr.html', 'robots.txt', 'sitemap.xml', 'assets/published-reviews.json'];
+  const paths = ['index.html', 'about.html', 'rooms.html', 'booking.html', 'privacy.html', 'single-room.html', 'double-room.html', 'comfort-room.html', 'services.html', 'offers.html', 'guests.html', 'news.html', 'contacts.html', 'gallery.html', 'feedback.html', 'feedback-qr.html', 'robots.txt', 'sitemap.xml', 'assets/published-reviews.json'];
   const failures = [];
   for (const path of paths) {
     try {

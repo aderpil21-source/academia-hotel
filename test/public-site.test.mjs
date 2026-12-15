@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {verifyPublicSite} from '../scripts/verify-public-site.mjs';
 const request = async url => /studio|editor/.test(url.pathname)?new Response(null,{status:404}):new Response(url.pathname.endsWith('.json') ? '{"own":[],"external":[]}' : url.pathname.endsWith('.xml') ? '<urlset></urlset>' : '<html><title>Гостиница</title></html>', {headers: {'content-type': 'text/html'}});
 test('monitor validates every public route over HTTPS', async () => {
-  assert.equal(await verifyPublicSite(undefined, request), 18);
+  assert.equal(await verifyPublicSite(undefined, request), 19);
   await assert.rejects(verifyPublicSite('http://ranepa-hotel.ru/', request), /HTTPS/);
 });
 test('monitor rejects HTTP errors and disguised error pages', async () => {
