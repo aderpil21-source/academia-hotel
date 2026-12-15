@@ -21,6 +21,10 @@ test('owner enables one-time codes, terminates existing session and prevents rep
  assert.equal(login.status,303)
  cookie=login.headers.get('set-cookie').split(';')[0]
 
+ assert.equal((await call('/team/export.js')).status,403)
+ cookie=owner
+ assert.equal((await call('/team/export.js')).status,200)
+ cookie=login.headers.get('set-cookie').split(';')[0]
  const body='id='+data.get('users')[0].id
  assert.equal((await call('/team/factor',body)).status,403)
  const old=cookie

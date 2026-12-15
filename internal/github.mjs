@@ -1,3 +1,4 @@
+import {downloadScript} from './news-export.mjs'
 import {collect} from './media.mjs'
 import {desk,login} from './desk.mjs'
 import {serve} from './online.mjs'
@@ -160,6 +161,7 @@ export default {async fetch(req,env){
  return new Response(null,{status:303,headers:h})
  }
  if(post||check.status!==204)return check
+ if(p==='/team/export.js')return new Response(downloadScript,{headers:{'Content-Type':'application/javascript;charset=utf-8','Cache-Control':'private,no-store','X-Content-Type-Options':'nosniff'}})
  if(account||p==='/team'||p==='/space'||p==='/control/news'||p==='/assets/news.json')return newsroom(p,'',write||account?await req.text():undefined)
  if(p==='/studio.html'||p==='/'||p==='/editor.html'){
  const r=await serve(req,{ASSETS:env.ASSETS},{role:'owner'})
