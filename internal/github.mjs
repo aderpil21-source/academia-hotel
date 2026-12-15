@@ -66,6 +66,7 @@ export class StudioSession{
  }
 }
 export default {async fetch(req,env){
+ if(!['GET','HEAD'].includes(req.method)&&req.headers.get('Sec-Fetch-Site')==='cross-site')return page(403)
  let grant
  let stage=1
  try{

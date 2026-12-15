@@ -1,6 +1,9 @@
 name: Monitor public hotel site
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/guest-check.mjs', 'scripts/news-copy.mjs', '.github/workflows/public-monitor.yml']
   schedule:
     - cron: '45 9 * * *'
 permissions:
@@ -18,3 +21,28 @@ jobs:
         with:
           node-version-file: .node-version
       - run: node scripts/verify-public-site.mjs
+
+  guest-services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Save and restore public news
+        run: node scripts/news-copy.mjs snapshot public-news restored.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-news
+          path: public-news/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Check reservation handoff
+        if: ${{ !cancelled() }}
+        run: node scripts/guest-check.mjs booking
+      - name: Check studio guest restrictions
+        if: ${{ !cancelled() }}
+        run: node scripts/guest-check.mjs studio
