@@ -201,7 +201,7 @@ try {
     document.querySelector('[data-tab=colors]').click()
     if(document.querySelectorAll('.chip').length!==25)return 'palette'
     document.querySelectorAll('.chip')[1].click()
-    if(!await wait(()=>doc()?.head.innerHTML.includes('--navy:#CA0F3E')))return 'color'
+    if(!await wait(()=>doc()?.head?.innerHTML.includes('--navy:#CA0F3E')))return 'color'
     el('undo').click()
     if(!await wait(()=>doc()?.head&&!doc().head.innerHTML.includes('--navy:#CA0F3E')))return 'undo'
     document.querySelector('[data-tab=blocks]').click()

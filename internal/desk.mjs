@@ -7,10 +7,11 @@ const hex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).joi
 const random=()=>hex(crypto.getRandomValues(new Uint8Array(24)))
 const digest=async s=>hex(await crypto.subtle.digest('SHA-256',enc.encode(s)))
 const html=(s,status=200)=>new Response('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Редакция гостиницы</title><style>body{font:17px/1.6 system-ui;color:#29345b;margin:6vh auto;padding:0 20px;max-width:640px}button,input{font:inherit;border:1px solid #ccc;padding:9px;border-radius:8px;max-width:90%}button{background:#ca0f3e;color:white;cursor:pointer}form{margin:18px 0}code{overflow-wrap:anywhere;font-size:19px}</style><main>'+s+'</main></html>',{status,headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'private,no-store','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",'X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff'}})
-export const login=(msg='',status=200)=>html('<h1>Редакция новостей</h1>'+msg+'<form method="post" action="/newsroom"><label>Пароль редактора<br><input type="password" name="password" required autocomplete="current-password"></label><p><label>Код из приложения, если подключён<br><input name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label></p> <button>Войти</button></form><p>Пароль выдаёт владелец сайта</p><a href="/">Вход для владельца</a>',status)
+const otp='<label>Код из приложения<br><input name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label>'
+export const login=(msg='',status=200)=>html('<h1>Редакция новостей</h1>'+msg+'<form method="post" action="/newsroom">'+otp+' <button>Войти</button></form><details><summary>Первый вход или новое устройство</summary><p>Настройте приложение, затем попросите владельца подтвердить номер заявки. Для входа используйте тот же браузер.</p><form method="post" action="/newsroom"><label>Имя редактора <input name="name" required maxlength="40"></label><button name="action" value="join">Подключить приложение</button></form></details><details><summary>Вход по ранее выданному паролю</summary><form method="post" action="/newsroom"><label>Пароль редактора<input name="password" type="password" required autocomplete="current-password"></label><label>Код, если подключён<input name="otp" inputmode="numeric" maxlength="6"></label><button>Войти</button></form></details><a href="/">Вход для владельца</a>',status)
 const json=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}})
-function team(users,info=''){
- return html('<a href="/">← Студия</a><h1>Редакторы новостей</h1><section><button id="export-news" type="button">Скачать новости и медиа</button><p id="export-status" role="status">Выберите папку в Chrome или Edge на компьютере. Сохраняются опубликованные новости и загруженные в карусель фото и видео. Внешние видео сохраняются ссылками. У готовой копии есть файл verified.json</p></section><script defer src="/team/export.js"></script>'+info+'<p>Каждый редактор может создавать, менять и снимать новости с публикации. Подключайте код вместе с редактором. Его текущий сеанс завершится. При потере телефона отзовите доступ и создайте новую запись.</p><p>Вход сотрудников <a href="/newsroom">/newsroom</a></p><form method="post" action="/team/create"><label>Имя или псевдоним <input required name="name" maxlength="40"></label> <button>Создать пароль</button></form>'+users.map(u=>(u.factor?'<p>'+u.name+' · '+(u.lastStep?'Двойная защита включена':'Ожидается первый вход с кодом')+'</p>':'<form method="post" action="/team/factor">'+u.name+' · Только пароль <button name="id" value="'+u.id+'">Подключить код из приложения</button></form>')+'<form method="post" action="/team/revoke">'+u.name+' <button name="id" value="'+u.id+'">Отозвать доступ</button></form>').join(''))
+function team(users,info='',status=200){
+ return html('<a href="/">← Студия</a><h1>Редакторы новостей</h1><section><button id="export-news" type="button">Скачать новости и медиа</button><p id="export-status" role="status">Выберите папку в Chrome или Edge на компьютере. Сохраняются опубликованные новости и загруженные в карусель фото и видео. Внешние видео сохраняются ссылками. У готовой копии есть файл verified.json</p></section><script defer src="/team/export.js"></script>'+info+'<p>Сотрудник сам подключает приложение на <a href="/newsroom">странице входа</a>. Сверьте номер заявки лично с сотрудником перед подтверждением. Одобренное устройство сможет публиковать новости. Потерянные устройства отзывайте отдельно.</p>'+users.map(u=>(u.factor?'<p>'+u.name+' · '+(u.device?'Вход по коду · '+u.label:u.lastStep?'Двойная защита включена':'Ожидается первый вход с кодом')+'</p>':'<form method="post" action="/team/factor">'+u.name+' · Только пароль <button name="id" value="'+u.id+'">Подключить код из приложения</button></form>')+'<form method="post" action="/team/revoke">'+u.name+' <button name="id" value="'+u.id+'">Отозвать доступ</button></form>').join(''),status)
 }
 export async function desk(db,req){
  const path=new URL(req.url).pathname
@@ -20,7 +21,18 @@ export async function desk(db,req){
  return Response.json(release?.posts??initial,{headers:{'Access-Control-Allow-Origin':'*','Cache-Control':'public,max-age=30','X-Content-Type-Options':'nosniff'}})
  }
  const users=await db.get('users')||[]
- if(path==='/team')return team(users)
+ if(path==='/team'||path==='/team/approve'){
+  const pending=(await db.get('pending')||[]).filter(x=>x.expires>Date.now()&&x.ready)
+  if(path==='/team/approve'){
+   const id=(await req.formData()).get('id')
+   const person=pending.find(x=>x.id===id)
+   if(!person||users.length>=40||users.some(x=>x.device===person.device))return team(users,'Заявка недоступна',409)
+   const {expires,ready,...account}=person
+   await db.put({users:[...users,account],pending:(await db.get('pending')).filter(x=>x.id!==id)})
+   return Response.redirect(new URL('/team',req.url),303)
+  }
+  return team(users,pending.map(x=>'<form method="post" action="/team/approve">'+x.name+' · заявка '+x.label+' <button name="id" value="'+x.id+'">Подтвердить устройство</button></form>').join(''))
+ }
  if(path==='/team/create'){
  const name=(await req.formData()).get('name')?.trim()
  if(!/^[а-яёa-z0-9 ._-]{1,40}$/iu.test(name||'')||users.length>=40||users.some(u=>u.name===name))return team(users,'Проверьте имя. Максимум 40 редакторов, без повторов.')
@@ -47,7 +59,30 @@ export async function desk(db,req){
  if(path==='/newsroom'){
  const form=await req.formData()
  const hash=await digest(String(form.get('password')||'').trim())
- const u=users.find(u=>u.hash===hash)
+ const key=req.headers.get('X-Device')
+ const device=key?await digest(key):null
+ const pending=(await db.get('pending')||[]).filter(x=>x.expires>Date.now())
+ if(form.get('action')==='join'){
+  const name=String(form.get('name')||'').trim()
+  if(!/^[а-яёa-z0-9 ._-]{1,40}$/iu.test(name)||users.some(x=>device&&x.device===device)||pending.length>=30)return login('Проверьте имя и устройство. Если оно уже подключено, введите код.',409)
+  const token=random()
+  const record={name,id:random(),device:await digest(token),label:random().slice(0,12),factor:secret32(),expires:Date.now()+900000}
+  await db.put('pending',[...pending.filter(x=>x.device!==device),record])
+  const r=html('<h1>Подключение приложения</h1><p>В приложении-аутентификаторе добавьте ключ вручную. Название — Академическая, код по времени. Сохраните ключ в приложении и никому не передавайте.</p><code>'+record.factor+'</code><form action="/newsroom" method="post">'+otp+' <button>Проверить код</button></form>')
+  r.headers.set('Set-Cookie','__Host-news-device='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=31536000')
+  return r
+ }
+ const legacy=!!form.get('password')
+ const candidate=!legacy&&device&&pending.find(x=>x.device===device)
+ if(candidate){
+  if(!candidate.ready){
+   candidate.ready=await accept(candidate,String(form.get('otp')||''),Date.now())
+   await db.put('pending',pending)
+   if(!candidate.ready)return login('Проверьте код приложения и повторите вход',401)
+  }
+  return login('<p>Номер заявки <strong>'+candidate.label+'</strong>. Покажите его владельцу. Заявка действует 15 минут с начала настройки. После подтверждения введите новый код ниже.</p>',202)
+ }
+ const u=users.find(u=>legacy?u.hash===hash:device&&u.device===device&&u.factor)
  if(!u)return login('Проверьте пароль и код',401)
  if(u.factor){
   const valid=await accept(u,String(form.get('otp')||''),Date.now())

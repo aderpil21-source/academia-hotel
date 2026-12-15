@@ -98,11 +98,11 @@ export default {async fetch(req,env){
   finally{clearInterval(timer);button.disabled=false;check()}
  })
  `,{headers:{'Content-Type':'application/javascript','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})
- const newsroom=(path,editor='',body)=>env.SESSIONS.get(env.SESSIONS.idFromName('newsroom-v1')).fetch(origin+path,{method:body===undefined?'GET':req.method,redirect:'manual',headers:{'X-Desk':'1','X-Editor':editor,'Content-Type':req.headers.get('Content-Type')||''},body})
+ const newsroom=(path,editor='',body)=>env.SESSIONS.get(env.SESSIONS.idFromName('newsroom-v1')).fetch(origin+path,{method:body===undefined?'GET':req.method,redirect:'manual',headers:{'X-Desk':'1','X-Device':req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-news-device=([a-f0-9]{48})(?:;|$)/)?.[1]||'','X-Editor':editor,'Content-Type':req.headers.get('Content-Type')||''},body})
  if(p==='/feed'&&req.method==='GET')return newsroom('/feed')
  if(p==='/newsroom'&&req.method==='GET')return login()
  const write=p==='/control/news'&&req.method==='PUT'
- const account=['/newsroom','/team/create','/team/factor','/team/revoke'].includes(p)
+ const account=['/newsroom','/team/create','/team/factor','/team/revoke','/team/approve'].includes(p)
  if(write||account){
  if(req.headers.get('Origin')!==origin||req.method!==(write?'PUT':'POST'))return page(403)
  if(!req.headers.has('Content-Length')||Number(req.headers.get('Content-Length'))>(write?1300000:1024))return page(413)
