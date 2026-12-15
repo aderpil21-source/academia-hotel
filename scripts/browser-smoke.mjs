@@ -94,12 +94,13 @@ try {
   await openPage('/booking.html?room=double', '#chosen-room:not([hidden])');
   const booking = await command('Runtime.evaluate', {
     expression: `(() => {
-      document.querySelector('#book').requestSubmit();
-      return document.querySelector('#request').open && document.querySelector('#request-summary').textContent.includes('Двухместный стандарт');
+      return document.querySelector('#chosen-room').textContent.includes('Двухместный стандарт') &&
+        document.querySelector('#online-booking a').href === 'https://gostinicza-akademicheskaya.bookonline24.ru/' &&
+        !document.querySelector('#book') && !document.querySelector('#request');
     })()`,
     returnByValue: true,
   });
-  assert.equal(booking.result.value, true, 'Room selection did not reach the booking request');
+  assert.equal(booking.result.value, true, 'Room selection did not reach the direct booking page');
   console.log('Standalone room, photo dialog and booking selection passed');
   await openPage('/rooms.html', '[data-room]');
   await command('Runtime.evaluate', {
@@ -116,7 +117,7 @@ try {
     if (!catalogDestination) await new Promise(resolve => setTimeout(resolve, 150));
   }
   assert.equal(catalogDestination, true, 'Catalog booking button did not preserve room type');
-  console.log('Catalog booking routes to the matching room request');
+  console.log('Catalog booking routes to the direct booking page');
   for(const path of ['/studio.html','/editor.html','/assets/studio-pages.json','/assets/studio.mjs','/assets/editor.mjs']){
     assert.equal((await fetch('http://127.0.0.1:8080'+path)).status,404,path)
   }
