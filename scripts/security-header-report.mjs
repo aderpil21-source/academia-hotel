@@ -8,3 +8,11 @@ for (const url of urls) {
     await res.body?.cancel();
   } catch (e) { console.log(JSON.stringify({url,error:e.name})); }
 }
+
+// Check actual guest feedback switches using a public, read-only status endpoint.
+try {
+  const res = await fetch('https://academia-hotel-reviews.aderpil21.workers.dev/api/v1/guest-review',{redirect:'error',signal:AbortSignal.timeout(10000)});
+  const data = await res.json();
+  console.log(JSON.stringify({check:'guest-feedback-status',status:res.status,enabled:typeof data.enabled==='boolean'?data.enabled:null}));
+  if (res.ok && data.enabled===true) console.warn('::warning::Guest review intake is enabled; verify legal approval and localization.');
+} catch(e) { console.log(JSON.stringify({check:'guest-feedback-status',error:e.name})); }

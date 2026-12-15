@@ -44,7 +44,7 @@ if (book && a && b && g) {
 }
 const requestClose = d?.querySelector('.close');
 if (requestClose) requestClose.onclick=()=>d.close();const chat = $('#chat');
-const chatLaunchers = $('[data-chat]');
+const chatLaunchers = $$('[data-chat]');
 const welcome = chat?.querySelector('.messages .bubble');
 if (welcome) welcome.textContent += ' Не указывайте здесь паспортные данные, номера телефонов, банковских карт и сведения о бронировании.';
 let chatOpener;

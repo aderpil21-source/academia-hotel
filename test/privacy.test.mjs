@@ -20,3 +20,8 @@ test('public guest review intake stays disabled and concierge remains local',asy
  const js=await read('assets/site.js');
  assert.doesNotMatch(js,/\b(?:fetch|sendBeacon|localStorage|sessionStorage)\b/);
 });
+
+test('concierge launchers are a collection, not a single DOM element',async()=>{
+ const js=await read('assets/site.js');
+ assert.ok(js.includes("const chatLaunchers = $$('[data-chat]');"));
+});
