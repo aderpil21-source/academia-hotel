@@ -23,3 +23,15 @@ test('HTML uses local assets and an external module', async () => {
     await access(new URL('../' + path.split('?')[0], import.meta.url));
   }
 });
+
+test('room cards, detail pages and concierge agree on minimum areas', async () => {
+  const areas = ['от 18 м²', 'от 24 м²', 'от 28 м²'];
+  for (const [file, expected] of [
+    ['index.html', areas], ['rooms.html', areas], ['assets/site.js', areas],
+    ['single-room.html', [areas[0]]], ['double-room.html', [areas[1]]],
+    ['comfort-room.html', [areas[2]]]
+  ]) {
+    const source = await readFile(new URL('../' + file, import.meta.url), 'utf8');
+    assert.deepEqual(source.match(/(?:от )?\d+ м²/g), expected, file);
+  }
+});
