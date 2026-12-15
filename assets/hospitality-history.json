@@ -38,6 +38,44 @@
           "cached": false
         }
       ]
+    },
+    {
+      "recordedAt": "2026-12-15T06:04:34.476Z",
+      "method": "platform_mean",
+      "value": 8.983999999999998,
+      "sourceCount": 5,
+      "sources": [
+        {
+          "source": "101Hotels",
+          "value": 9.3,
+          "observedAt": "2026-12-11",
+          "cached": false
+        },
+        {
+          "source": "2ГИС",
+          "value": 9.6,
+          "observedAt": "2026-12-11",
+          "cached": false
+        },
+        {
+          "source": "Островок",
+          "value": 7.9,
+          "observedAt": "2026-12-11",
+          "cached": true
+        },
+        {
+          "source": "Яндекс Карты",
+          "value": 9,
+          "observedAt": "2026-12-13",
+          "cached": false
+        },
+        {
+          "source": "TopHotels",
+          "value": 9.12,
+          "observedAt": "2026-12-11",
+          "cached": false
+        }
+      ]
     }
   ]
 }
