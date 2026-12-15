@@ -1,14 +1,18 @@
+import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {SITE_ORIGIN} from '../assets/live-reviews.mjs';
 const base=process.env.PAGES_URL||SITE_ORIGIN+'/academia-hotel/';
 for(const page of ['index.html','about.html']){
+ const source=await readFile(new URL('../'+page,import.meta.url),'utf8');
+ const expectedScript=source.match(/src="assets\/reviews\.js\?v=[\w.-]+"/)?.[0];
+ assert.ok(expectedScript,'Missing versioned reviews script: '+page);
  const url=new URL(page,base.endsWith('/')?base:base+'/');
  let passed=false;
  for(let i=0;i<6;i++){
   try{
    const res=await fetch(url.href+'?reviewcheck='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(10000)});
    const html=await res.text();
-   if(res.ok&&html.includes('reviews.js?v=domain-12')&&html.includes('data-reviews-mode="snapshot"')&&!html.includes('https://academia-hotel-reviews.aderpil21.workers.dev')){passed=true;break;}
+   if(res.ok&&html.includes(expectedScript)&&html.includes('data-reviews-mode="snapshot"')&&!html.includes('https://academia-hotel-reviews.aderpil21.workers.dev')){passed=true;break;}
   }catch{}
   await new Promise(r=>setTimeout(r,3000));
  }
