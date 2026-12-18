@@ -1,4 +1,4 @@
-FROM node:24.19.0-alpine
+FROM node:26.14.0-alpine
 RUN apk add --no-cache nginx && mkdir -p /srv/site /data /app && chown node:node /data
 WORKDIR /app
 COPY *.html /srv/site/
