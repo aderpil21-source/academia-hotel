@@ -275,6 +275,15 @@ function exerciseGuestJourney() {
   check(!find('#request'), 'Old booking request dialog remains');
   check(find('#book').action === 'https://gostinicza-akademicheskaya.bookonline24.ru/', 'Search form destination is wrong');
 
+  for (const trigger of [room,find('#book button[type=submit]')]) {
+    trigger.click();
+    const policy=find('dialog[open] #standard-policy');
+    check(policy?.textContent.includes('до дня заезда'), 'Missing cancellation notice');
+    const panel=policy.closest('dialog');
+    check(panel.querySelector('a').href===target.href,'Reservation parameters lost');
+    panel.querySelector('button').click();
+    check(!panel.open,'Booking notice did not close');
+  }
   const launcher = find('.chat-launch');
   launcher.click();
   check(document.activeElement === find('#chat-input'), 'Chat input did not receive focus');
