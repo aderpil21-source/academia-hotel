@@ -1,3 +1,4 @@
+import {pruneGallery} from './gallery-filter.mjs'
 import {buildDesign} from "./design-build.mjs"
 import {validate} from "../assets/news.mjs"
 import {publish} from "./news-build.mjs";
@@ -27,6 +28,7 @@ export async function buildSite(source = '.', destination = 'site', newsroom = f
   for (const entry of ['assets', 'yandex-cards', 'robots.txt', 'sitemap.xml']) {
     await cp(join(root, entry), join(output, entry), {recursive: true});
   }
+await pruneGallery(output)
   // Use only the export produced by the public review exporter, never private DB records.
   const snapshot = await readFile(join(root, 'site-ru/assets/published-reviews.json'), 'utf8');
   const data = JSON.parse(snapshot);

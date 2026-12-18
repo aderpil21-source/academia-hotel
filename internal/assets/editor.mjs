@@ -280,7 +280,7 @@ async function upload(files){
 $('files').onchange=e=>upload(e.target.files)
 $('drop').ondragover=e=>e.preventDefault()
 $('drop').ondrop=e=>{e.preventDefault();upload(e.dataTransfer.files)}
-for(let i=1;i<=44;i++)fields.cover.add(new Option('Галерея · '+i,String(i).padStart(2,'0')))
+for(const i of [4,5,6,7,8,9,10,11,12,13,14,15,18,19,20,21,22,23,24,26,27,31,36,37,38])fields.cover.add(new Option('Галерея · '+i,String(i).padStart(2,'0')))
 links.forEach((v,i)=>fields.target.add(new Option(['Без кнопки','Путеводитель','Вопросы гостей','Деловые поездки','Предложения','Номера','Бронирование','Услуги','Галерея','Контакты'][i],v)))
 function list(){
  $('list').replaceChildren()
