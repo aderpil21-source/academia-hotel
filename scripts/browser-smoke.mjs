@@ -69,6 +69,32 @@ try {
   });
   assert.ok(!result.exceptionDetails, result.exceptionDetails?.exception?.description);
   console.log(result.result.value);
+  // Exercise each public layout with the same Chrome instance as the booking test.
+  const layoutIssues = [];
+  for (const file of ["index.html","rooms.html","services.html","offers.html","about.html","news.html","guests.html","contacts.html","single-room.html","double-room.html","comfort-room.html","gallery.html","feedback.html","privacy.html","booking.html"]) {
+    await openPage('/' + file, 'main');
+    for (const width of [320, 360, 390, 430, 768]) {
+      await command('Emulation.setDeviceMetricsOverride', {width, height:844, deviceScaleFactor:2, mobile:true});
+      const layout = await command('Runtime.evaluate', {
+        expression: `(async () => {
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const root = document.documentElement;
+          const offenders = [...document.querySelectorAll('body *')].filter(el =>
+            el.getBoundingClientRect().right > innerWidth + 1 && el.getBoundingClientRect().width
+          ).slice(0, 4).map(el => el.tagName + '.' + el.className);
+          return {path: location.pathname, width: innerWidth, actual: root.scrollWidth, offenders};
+        })()`,
+        awaitPromise:true, returnByValue:true
+      });
+      assert.ok(!layout.exceptionDetails, layout.exceptionDetails?.exception?.description);
+      const info = layout.result.value;
+      assert.equal(info.path, '/' + file);
+      if (info.width !== width || info.actual > width) layoutIssues.push({file, width, info});
+    }
+  }
+  console.log('Mobile layout results:', JSON.stringify(layoutIssues));
+  assert.equal(layoutIssues.length, 0, 'Horizontal overflow or unexpected mobile viewport');
+  await openPage('/index.html', '#book');
   for (const width of [1024, 1280, 1440]) {
     await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
     const desktop = await command('Runtime.evaluate', {
