@@ -25,7 +25,7 @@ export function season(iso){
  if(md>='12-24'||md<='01-10'||(md>='05-01'&&md<='10-15'))return 2
  return md<'03-01'||md>='11-16'?0:1
 }
-const labels=['низкий','средний','высокий']
+const startingPrice=prices=>(Math.min(...prices)===Math.max(...prices)?'':'от ')+money(Math.min(...prices))
 const categories={single:'одноместный стандарт',double:'двухместный стандарт',comfort:'повышенный комфорт'}
 export function calculate({arrival,nights=1,plan='standard',kind='double',extra,parking,early,late,seasonId}){
  const row=rates[plan]
@@ -59,14 +59,14 @@ export function tariffInfo(q,state,say){
  if(/турагент|туроператор|агентств|агентск/.test(q))
    return say('При агентском договоре вознаграждение зависит от выручки с начала года. От 1 млн ₽ — 5%, от 1,5 млн ₽ — 10%, от 3 млн ₽ — 15%. Эти проценты не уменьшают цену для гостя.', ['mail'],['Все тарифы'])
  if(/когда.*сезон|границы сезон|какие сезоны|^сезоны$/.test(q))
-   return say('Высокий сезон — 24 декабря – 10 января и 1 мая – 15 октября.\nСредний — март и апрель, 16 октября – 15 ноября.\nНизкий — 11 января – конец февраля и 16 ноября – 23 декабря. Плату считаю за каждую ночь до дня выезда.',[],['Все тарифы','Номера'])
+   return say('Стоимость зависит от дат проживания. Укажите даты заезда и выезда, и я рассчитаю сумму за все ночи.',[],['Все тарифы','Номера'])
  if(/все тариф|какие.*тариф|^тарифы[? ]*$|спецтарифы|сравнить тариф/.test(q))
    return say('Выберите тариф. Я покажу стоимость за один номер и условия. Специальные тарифы нужно согласовать со стойкой.', ['special'],menus,'plans')
  const plan=identify(q,state)
  if(plan==='sport'){
    const size=q.match(/(\d+) (?:чел|гост|спортсмен|участник)/)
    const short=size&&Number(size[1])<15
-   return say((short?'Указанная команда меньше 15 человек. ':'')+sport+'\nЗа двухместный стандарт в низкий, средний и высокий сезон\n• Спортивный-20 — 2 200 / 3 050 / 4 560 ₽\n• Спортивный-30 — 1 950 / 2 700 / 4 000 ₽',['request'],['Спортивный-20','Спортивный-30','Стандартный тариф'],'sport')
+   return say((short?'Указанная команда меньше 15 человек. ':'')+sport+'\nДвухместный стандарт за сутки\n• Спортивный-20 — '+startingPrice(rates.sport20.double)+'\n• Спортивный-30 — '+startingPrice(rates.sport30.double)+'\nУкажите даты для расчёта.',['request'],['Спортивный-20','Спортивный-30','Стандартный тариф'],'sport')
  }
  if(plan){
    const size=q.match(/(\d+) (?:чел|гост|спортсмен|участник)/)
@@ -91,7 +91,7 @@ export function priceText(state){
  if(plan!=='standard')lines.push('Специальные условия. '+rules[plan])
  if(unknown&&!kind&&!state.nights&&!state.parking&&!state.early&&!state.late&&!extra){
    const titles={...categories,bed:'дополнительная кровать',fold:'раскладная кровать'}
-   lines.push('За сутки по сезонам (низкий / средний / высокий)',...Object.entries(row).map(([k,a])=>'• '+titles[k]+' — '+a.map(n=>n.toLocaleString('ru-RU')).join(' / ')+' ₽'),'Дополнительное место доступно по запросу в двухместном стандарте. Укажите даты для расчёта.')
+   lines.push('Стоимость за сутки',...Object.entries(row).map(([k,a])=>'• '+titles[k]+' — '+startingPrice(a)),'Дополнительное место доступно по запросу в двухместном стандарте. Укажите даты для расчёта.')
    return lines.join('\n')
  }
  if(arrival)lines.push('Заезд '+arrival.split('-').reverse().join('.'))
@@ -104,11 +104,11 @@ export function priceText(state){
    const prefix=kind?'':'• '
    lines.push(prefix+categories[key]+' — '+(unknown?'от ':'')+money(bill.total))
    if(kind){
-     if(!unknown)lines.push(bill.counts.flatMap((n,i)=>n?[labels[i]+' сезон · '+n+' × '+money(row[key][i])]:[]).join('\n'))
+     if(!unknown)lines.push(bill.counts.flatMap((n,i)=>n?[n+' × '+money(row[key][i])]:[]).join('\n'))
      if(extra)lines.push('Включена доплата за '+(extra==='fold'?'раскладную':'дополнительную')+' кровать · '+money(bill.bed)+'. Место по запросу.')
-     if(bill.car)lines.push('Включена парковка · '+money(bill.car)+' за '+nights+' сут.')
+     if(bill.car)lines.push('Включена парковка · '+money(bill.car)+' (300 ₽ в сутки).')
      if(bill.fee)lines.push('Включено по '+money(bill.fee)+' за '+[state.early?'ранний заезд':'',state.late?'поздний выезд':''].filter(Boolean).join(' и ')+'. По согласованию.')
-     if(bill.uncertain)lines.push('Заезд или выезд вне обычного времени в сумму не включён. При смене сезона базу для доплаты 50% уточнит стойка.')
+     if(bill.uncertain)lines.push('Заезд или выезд вне обычного времени в сумму не включён. Размер доплаты уточнит администратор.')
    }
  }
  if(!kind&&(state.early||state.late||state.parking))lines.push('Выберите категорию для детализации доплат.')

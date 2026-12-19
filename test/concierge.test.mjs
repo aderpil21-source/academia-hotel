@@ -111,3 +111,18 @@ test('unrelated words do not trigger dining or prices',()=>{
  }
  for(const q of ['Еда','Где пообедать?', 'Завтрак','Когда ужин?'])assert.match(reply(q,{}).text,/08:00/,q)
 })
+
+test('guest prices omit internal rate labels and use a daily parking charge',()=>{
+ for(const q of ['Номера','Спортивная команда','Сезоны','Тариф для студента','Двухместный в высокий сезон','Нас двое с 23 по 26 декабря']){
+   const r=reply(q,{})
+   assert.doesNotMatch([r.text,...r.choices,...suggest('сезо',{})].join(' '),/сезон|высокий|низкий|средний/i)
+ }
+ for(const q of ['Парковка','Я на машине','Парковка и Wi-Fi']){
+   const r=reply(q,{}).text
+   assert.match(r,/300 ₽ в сутки/)
+   assert.doesNotMatch(r,/за один автомобиль/)
+ }
+ const s={}
+ assert.match(reply('Нас двое с 23 по 26 декабря',s).text.replace(/\s/g,''),/14150/)
+ assert.match(reply('А с парковкой?',s).text.replace(/\s/g,''),/15050/)
+})
