@@ -5,16 +5,16 @@
       "rating": 4.5,
       "maxRating": 5,
       "url": "https://yandex.com/maps/org/akademicheskaya/1815054122/reviews/",
-      "observedAt": "2026-12-15",
+      "observedAt": "2026-12-19",
       "reviewCount": 608,
-      "ratingCount": 1391
+      "ratingCount": 1392
     },
     {
       "source": "TopHotels",
       "rating": 4.56,
       "maxRating": 5,
       "url": "https://tophotels.ru/hotel/al312833/reviews?type=0",
-      "observedAt": "2026-12-11",
+      "observedAt": "2026-12-19",
       "reviewCount": 9
     },
     {
@@ -22,7 +22,7 @@
       "rating": 9.3,
       "maxRating": 10,
       "url": "https://101hotels.com/opinions/hotel/kaliningrad/gostinitsa_akademicheskaya_2.html",
-      "observedAt": "2026-12-11",
+      "observedAt": "2026-12-19",
       "reviewCount": 27
     },
     {
@@ -30,7 +30,7 @@
       "rating": 7.9,
       "maxRating": 10,
       "url": "https://ostrovok.ru/hotel/russia/kaliningrad/mid6684148/gostinitsa_akademicheskaia/",
-      "observedAt": "2026-12-11 (доступная копия)",
+      "observedAt": "2026-12-19",
       "reviewCount": 17
     },
     {
@@ -218,7 +218,7 @@
     "Островок": {
       "reportedCount": 17,
       "coverage": "aggregate_only",
-      "observedAt": "2026-12-11"
+      "observedAt": "2026-12-19"
     },
     "2ГИС": {
       "reportedCount": 36,
@@ -234,9 +234,9 @@
     },
     "Яндекс Карты": {
       "reportedCount": 608,
-      "ratingCount": 1391,
+      "ratingCount": 1392,
       "coverage": "aggregate_and_partial_text_without_individual_ratings",
-      "observedAt": "2026-12-15"
+      "observedAt": "2026-12-19"
     }
   }
 }

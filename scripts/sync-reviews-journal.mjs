@@ -24,4 +24,7 @@ const tmp=new URL(journalFile.href+'.tmp');
 await writeFile(tmp,JSON.stringify(next,null,2)+'\n');await rename(tmp,journalFile);
 console.log('Review sync: '+status+'; records '+before.reviews.length+' → '+after.reviews.length);
 if(process.env.GITHUB_OUTPUT)await writeFile(process.env.GITHUB_OUTPUT,'status='+status+'\n',{flag:'a'});
+if (status === 'skipped' && !provider) {
+  console.warn('::warning title=Импорт отзывов пропущен::Источник не подключён. Опубликованы ранее сохранённые отзывы.');
+}
 if(status==='failed')process.exitCode=1;
