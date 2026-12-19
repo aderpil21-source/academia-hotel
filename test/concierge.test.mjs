@@ -151,3 +151,24 @@ test('month changes must not use an unrelated minimum',()=>{
  assert.match(price('с 23 по 26 декабря'),/14150₽/)
  assert.match(price('а в марте?'),/11550₽/)
 })
+
+test('unnamed plan compares seven prices, follow-ups keep dates and room',()=>{
+ const s={}
+ const quote=q=>[...reply(q,s).text.replace(/\s/g,'').matchAll(/(\d+)₽/g)].map(m=>Number(m[1]))
+ assert.deepEqual(quote('Двухместный в феврале'),[2750,3400,2200,1950,1960,1400,5000])
+ assert.deepEqual(quote('Еду поступать'),[1400])
+ assert.deepEqual(quote('Сравни тарифы'),[2750,3400,2200,1950,1960,1400,5000])
+ assert.deepEqual(quote('В июле на соревнования'),[4560,4000])
+ assert.deepEqual(quote('30'),[4000])
+ assert.deepEqual(quote('Основной тариф'),[7000])
+ assert.deepEqual(quote('Двухместный стандарт'),[7000])
+ assert.deepEqual(quote('Все тарифы'),[5700,7000,4560,4000,4000,2900,5000])
+ assert.deepEqual(quote('Я подаю документы в РАНХиГС'),[2900])
+ assert.deepEqual(quote('Стандартный тариф'),[5700])
+})
+test('conditional prices are not standard booking links',()=>{
+ for(const q of ['Я студент другого вуза','Спортивная команда','Мы делегация','ФОИВ','Работаю в РАНХиГС'])assert.ok(!reply(q,{}).links.includes('book'),q)
+ assert.match(reply('Спортивная команда 12 человек',{}).text,/не подходит/)
+ assert.match(reply('Делегация 9 человек',{}).text,/не подходит/)
+ assert.match(reply('Я студент РАНХиГС',{}).text,/уточните/)
+})

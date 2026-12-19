@@ -338,6 +338,7 @@ function exerciseGuestJourney() {
     return find('#messages').lastElementChild;
   };
   const julyQuote=askGuest('Двухместный в июле').textContent.replace(/\s/g,'');
+  check(['5700','7000','4560','4000','2900','5000'].every(n=>julyQuote.includes(n+'₽')) && julyQuote.split('4000₽').length===3,'Not all seven tariffs appeared');
   check(julyQuote.includes('5700₽')&&!julyQuote.includes('2750₽'),'Incorrect daily rate for July');
   askGuest('Сначала');
   const unknown=askGuest('Сколько стоит аренда велосипеда?');

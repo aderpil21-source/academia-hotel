@@ -1,5 +1,5 @@
-import {reply,home,suggest} from './concierge.mjs?v=sheet-1'
-import {priceText} from './rates.mjs?v=sheet-1'
+import {reply,home,suggest} from './concierge.mjs?v=plans-1'
+import {priceText} from './rates.mjs?v=plans-1'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];const menu=$('#menu');menu.onclick=()=>{const v=$('#nav').classList.toggle('open');menu.setAttribute('aria-expanded',v)};$$('#nav a').forEach(a=>a.onclick=()=>{$('#nav').classList.remove('open');menu.setAttribute('aria-expanded','false')});const d=$('#request'),a=$('#arrive'),b=$('#depart'),g=$('#guests');
@@ -270,8 +270,8 @@ function send(value){
          const until=end.toISOString().slice(0,10)
          url.searchParams.set('fromDate',date.value.split('-').reverse().join('.'))
          url.searchParams.set('toDate',until.split('-').reverse().join('.'))
-         link.textContent='Проверить до '+url.searchParams.get('toDate')
-       }else link.textContent='Выбрать даты'
+         link.textContent='Стандартный · проверить до '+url.searchParams.get('toDate')
+       }else link.textContent='Стандартный · выбрать даты'
        link.href=url.href
      }
      date.onchange=()=>{
