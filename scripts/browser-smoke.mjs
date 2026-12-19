@@ -338,7 +338,11 @@ function exerciseGuestJourney() {
     return find('#messages').lastElementChild;
   };
   const julyQuote=askGuest('Двухместный в июле').textContent.replace(/\s/g,'');
-  check(['5700','7000','4560','4000','2900','5000'].every(n=>julyQuote.includes(n+'₽')) && julyQuote.split('4000₽').length===3,'Not all seven tariffs appeared');
+  check(!julyQuote.includes('Спортивный'),'Unrequested comparison');
+  askGuest('Сначала');
+  askGuest('Нас 20 человек');
+  const party=askGuest('Студенты другого вуза с 5 по 8 июля');
+  check(party.textContent.replace(/\s/g,'').includes('87000₽')&&party.querySelector('a[href^="tel:"]')&&!party.querySelector('a[href*="bookonline24"]'),'Group rate or handoff failed');
   check(julyQuote.includes('5700₽')&&!julyQuote.includes('2750₽'),'Incorrect daily rate for July');
   askGuest('Сначала');
   const unknown=askGuest('Сколько стоит аренда велосипеда?');

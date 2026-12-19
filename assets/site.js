@@ -1,5 +1,5 @@
-import {reply,home,suggest} from './concierge.mjs?v=plans-1'
-import {priceText} from './rates.mjs?v=plans-1'
+import {reply,home,suggest} from './concierge.mjs?v=groups-1'
+import {priceText} from './rates.mjs?v=groups-1'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];const menu=$('#menu');menu.onclick=()=>{const v=$('#nav').classList.toggle('open');menu.setAttribute('aria-expanded',v)};$$('#nav a').forEach(a=>a.onclick=()=>{$('#nav').classList.remove('open');menu.setAttribute('aria-expanded','false')});const d=$('#request'),a=$('#arrive'),b=$('#depart'),g=$('#guests');
@@ -93,6 +93,7 @@ function goRoute(point){
  return url.href
 }
 const actions = {
+ groupBook:['Продолжить бронирование',BOOKING_URL],
  taxiTo:['Яндекс Go · до гостиницы',goRoute('end')],
  taxiFrom:['Яндекс Go · от гостиницы',goRoute('start')],
  call:['Администратор · +7 (4012) 972-377','tel:+74012972377'], mail:['Написать',reception],
@@ -156,7 +157,7 @@ let examplePage=0
 function showExamples(page=0){
  const {topic,kind,parking,nights}=conversation
  const follow=topic==='room'&&kind
- const questions=follow?[parking?'А без парковки?':'А с парковкой?',nights===5?'А на две ночи?':'А на пять ночей?',...starterQuestions.slice(2)]:starterQuestions
+ const questions=conversation.group&&!conversation.plan?['Мы обычные туристы','Мы абитуриенты','Мы студенты другого вуза','Спортивная команда']:conversation.group&&!conversation.nights?['С 5 по 8 июля','На три ночи','С 10 по 15 августа','На неделю']:conversation.group?['По двое','По одному','Повышенный комфорт','Есть ли свободные номера?']:follow?[parking?'А без парковки?':'А с парковкой?',nights===5?'А на две ночи?':'А на пять ночей?',...starterQuestions.slice(2)]:starterQuestions
  examplePage=page%questions.length
  exampleTitle.textContent=follow?'Можно уточнить':'Попробуйте спросить'
  exampleButtons.forEach((b,i)=>b.textContent=questions[(examplePage+i)%questions.length])
@@ -247,6 +248,14 @@ function send(value){
    const link=document.createElement('a')
    link.textContent=label
    link.href=href
+   if(id==='groupBook'&&conversation.arrival){
+     const url=new URL(BOOKING_URL)
+     const end=new Date(conversation.arrival+'T00:00:00Z')
+     end.setUTCDate(end.getUTCDate()+conversation.nights)
+     url.searchParams.set('fromDate',conversation.arrival.split('-').reverse().join('.'))
+     url.searchParams.set('toDate',end.toISOString().slice(0,10).split('-').reverse().join('.'))
+     link.href=url.href
+   }
    if(id==='book'||(result.quote&&id==='call'&&!result.links.includes('book'))){
      const snapshot={...conversation}
      const priceNode=response.firstChild

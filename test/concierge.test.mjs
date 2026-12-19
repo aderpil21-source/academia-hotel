@@ -152,10 +152,10 @@ test('month changes must not use an unrelated minimum',()=>{
  assert.match(price('а в марте?'),/11550₽/)
 })
 
-test('unnamed plan compares seven prices, follow-ups keep dates and room',()=>{
+test('only explicit comparison shows seven prices, follow-ups keep dates and room',()=>{
  const s={}
  const quote=q=>[...reply(q,s).text.replace(/\s/g,'').matchAll(/(\d+)₽/g)].map(m=>Number(m[1]))
- assert.deepEqual(quote('Двухместный в феврале'),[2750,3400,2200,1950,1960,1400,5000])
+ assert.deepEqual(quote('Двухместный в феврале'),[2750])
  assert.deepEqual(quote('Еду поступать'),[1400])
  assert.deepEqual(quote('Сравни тарифы'),[2750,3400,2200,1950,1960,1400,5000])
  assert.deepEqual(quote('В июле на соревнования'),[4560,4000])
@@ -171,4 +171,27 @@ test('conditional prices are not standard booking links',()=>{
  assert.match(reply('Спортивная команда 12 человек',{}).text,/не подходит/)
  assert.match(reply('Делегация 9 человек',{}).text,/не подходит/)
  assert.match(reply('Я студент РАНХиГС',{}).text,/уточните/)
+})
+
+test('group size, dates, eligibility and booking handoff',()=>{
+ const s={}
+ const ask=q=>reply(q,s)
+ assert.doesNotMatch(ask('20 человек').text,/₽/)
+ assert.match(ask('Мы студенты').text,/даты/)
+ const students=ask('с 5 по 8 июля')
+ assert.match(students.text.replace(/\s/g,''),/87000₽/)
+ assert.deepEqual(students.links,['call'])
+ assert.match(ask('По одному').text.replace(/\s/g,''),/144000₽/)
+ assert.deepEqual(ask('Свободные места?').links,['call'])
+ ask('Сначала')
+ ask('23 человека с 5 по 8 июля')
+ const ordinary=ask('Обычные туристы')
+ assert.match(ordinary.text.replace(/\s/g,''),/202500₽/)
+ assert.deepEqual(ordinary.links,['groupBook'])
+ assert.deepEqual(reply('Двухместный в июле',{}).links,['book'])
+ assert.deepEqual(reply('Один абитуриент в июле',{}).links,['call'])
+ assert.match(reply('20 абитуриентов с 23 по 26 декабря',{}).text.replace(/\s/g,''),/72000₽/)
+ assert.match(reply('20 человек делегация на 3 ночи в июле',{}).text,/Июль/)
+ assert.match(reply('20 студентов в апреле на 3 ночи',{}).text.replace(/\s/g,''),/58500₽/)
+ assert.match(reply('20 спортсменов с 5 по 8 июля',{}).text.replace(/\s/g,''),/136800₽.*120000₽/)
 })
