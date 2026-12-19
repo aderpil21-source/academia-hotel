@@ -199,3 +199,13 @@ main .masthead{background:#fff}
 .home-reviews { padding-top: clamp(32px, 4vw, 54px); }
 @media (max-width: 900px) { .trip-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .trip-links { gap: 8px; } .trip-links a { padding-inline: 10px; font-size: 14px; } }
+
+@media (max-width: 420px) {
+  #services .features { grid-template-columns: minmax(0, 1fr); }
+  #services .feature { overflow-wrap: anywhere; }
+  #services .feature svg { float: left; margin: 0 14px 6px 0; }
+  #services .feature h3 { margin-top: 0; }
+  #services .feature p { margin-left: 46px; }
+  #services h2 { font-size: clamp(28px, 8vw, 33px); }
+  #cafe .split { grid-template-columns: minmax(0, 1fr); }
+}
