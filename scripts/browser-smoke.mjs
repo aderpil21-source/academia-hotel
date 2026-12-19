@@ -304,7 +304,7 @@ function exerciseGuestJourney() {
   for (const trigger of [room,find('#book button[type=submit]')]) {
     trigger.click();
     const policy=find('dialog[open] #standard-policy');
-    check(policy?.textContent.includes('до дня заезда'), 'Missing cancellation notice');
+    check(policy?.textContent.trim() === 'При незаезде оплата за первые сутки не возвращается.', 'Missing cancellation notice');
     const panel=policy.closest('dialog');
     check(panel.querySelector('a').href===target.href,'Reservation parameters lost');
     panel.querySelector('button').click();
