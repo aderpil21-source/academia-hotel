@@ -17,7 +17,7 @@ function showTerms(url) {
   const panel=document.createElement('dialog')
   panel.setAttribute('aria-labelledby','standard-title')
   panel.setAttribute('aria-describedby','standard-policy')
-  panel.innerHTML='<h2 id="standard-title">Тариф «Стандартный»</h2><p id="standard-policy">При отмене до дня заезда вернём всю предоплату. При поздней отмене, опоздании или незаезде плата составит не больше стоимости одних суток проживания.</p><a class="btn">Продолжить бронирование</a><button type="button" class="btn outline">Вернуться</button>'
+  panel.innerHTML='<h2 id="standard-title">Тариф «Стандартный»</h2><p id="standard-policy">При отмене до дня заезда вернём всю предоплату. При поздней отмене, опоздании или незаезде плата составит не больше стоимости одних суток проживания.</p><a class="btn">Продолжить бронирование</a><button type="button" class="btn outline">Вернуться</button><p>Если форма не открывается, позвоните администратору <a href="tel:+74012972377">+7 (4012) 972-377</a></p>'
   panel.querySelector('a').href=url
   panel.querySelector('a').onclick=()=>panel.close()
   panel.querySelector('button').onclick=()=>panel.close()
