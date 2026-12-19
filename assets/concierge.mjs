@@ -1,3 +1,30 @@
+import {hotelDate, nextDate} from './booking-dates.mjs'
+
+const months='января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ')
+const dateToken='(\\d{1,2})(?:\\.(\\d{1,2})| ('+months.join('|')+'))?(?:[. ](20\\d\\d))?'
+const rangePattern=new RegExp('(?:^|\\s)(?:с )?'+dateToken+' (?:по|до) '+dateToken+'(?=$|[\\s,.!?])')
+function tripDates(q,today) {
+ const range=q.match(rangePattern)
+ if(!range){
+   if(/послезавтра/.test(q))return {arrival:nextDate(nextDate(today))}
+   if(/завтра(?![а-я])/.test(q))return {arrival:nextDate(today)}
+   if(/сегодня/.test(q))return {arrival:today}
+   return null
+ }
+ const [,day1,m1,name1,y1,day2,m2,name2,y2]=range
+ const month1=Number(m1)||(months.indexOf(name1)+1)
+ const month2=Number(m2)||(months.indexOf(name2)+1)
+ if(!month1&&!month2)return {error:'Уточните месяц. Например, «с 10 по 14 августа».'}
+ const startMonth=month1||month2, endMonth=month2||month1
+ const rollover=endMonth<startMonth
+ const iso=(y,m,d)=>[y,String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('-')
+ let year=Number(y1)||(y2?Number(y2)-Number(rollover):Number(today.slice(0,4)))
+ if(!y1&&!y2&&iso(year,startMonth,day1)<today)year++
+ const arrival=iso(year,startMonth,day1), departure=iso(Number(y2)||year+Number(rollover),endMonth,day2)
+ const valid=d=>Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d
+ if(!valid(arrival)||!valid(departure)||arrival<today||departure<=arrival)return {error:'Проверьте даты. Заезд должен быть не раньше сегодняшнего дня, выезд позже заезда.'}
+ return {arrival,nights:(Date.parse(departure)-Date.parse(arrival))/86400000}
+}
 // Guest dialogue is kept only in the open page.
 export const home = ['Номера','Моя бронь','Я в гостинице','Как добраться','Что посмотреть?','Администратор']
 const roomMenu = ['Один гость','Нас двое','Нас трое','С ребёнком','Сравнить номера']
@@ -25,7 +52,7 @@ export function reply(raw, state = {}) {
    for(const k of Object.keys(state)) delete state[k]
    return say('Чем помочь?')
  }
- const parts=q.split(/\s*(?:\?\s+|,\s*а\s+|\s+и\s+(?=где|как |когда|можно|есть ли|во сколько|сколько стоит|какой|что ))\s*/).filter(Boolean)
+ const parts=q.split(/\s*(?:\?\s+|,\s*а\s+|\s+и\s+(?=где|как |когда|можно|есть ли|во сколько|сколько стоит|какой|что |вай|wi\s*fi|парков|багаж|завтрак))\s*/).filter(Boolean)
  if(parts.length>1){
    const results=parts.slice(0,3).map(part=>reply(part,state))
    return say(results.map(r=>r.text).join('\n\n'),[...new Set(results.flatMap(r=>r.links))],results.at(-1).choices,state.topic)
@@ -59,6 +86,7 @@ export function reply(raw, state = {}) {
    const from = /аэропорт|храбров/.test(q)?'аэропорт Храброво':/вокзал/.test(q)?'ваш вокзал':'точку отправления'
    return say('Калининград, ул. Артиллерийская, 62. На карте нажмите «Маршрут» и укажите '+from+'. Если едете из гостиницы, поменяйте точки местами.', ['map'],['Такси','Парковка','Ночной заезд'])
  }
+ if (/приед|прилета/.test(q)&&/(?:на |нас |вдвоем|трое|двоих|ночей|ночи|суток)/.test(q)&&!/ночью|опозд|рано|поздно|утра/.test(q))return quote(q,state,say,ask)
  if (/ранн|пораньше|раньше|поздн|позже|в \d{1,2} ночи|ночью|ночной|ночн.*заезд|опазд|задерж.*рейс|рейс.*задерж|утра|прилета|приед/.test(q))
    return say('Заезд с 14:00, выезд до 12:00. '+(/ноч|опазд|рейс|утра/.test(q)?'Стойка работает круглосуточно. Позвоните заранее, назовите дату и время приезда и уточните, с какой ночи нужна бронь.':'Другое время зависит от наличия свободных номеров. Согласуйте его и возможную доплату со стойкой заранее.'),['call','mail'],['Багаж','Такси','Моя бронь'])
  if (/заезд|выезд|засел|высел|выех|заех|расчетный час|check in|check out/.test(q))
@@ -95,20 +123,31 @@ export function reply(raw, state = {}) {
 
 function quote(q,state,say,ask) {
  if (/люкс|сьют|семейный номер|полулюкс/.test(q))return say('На сайте представлены одноместный и двухместный стандарты и двухместный номер повышенного комфорта. Для особых пожеланий свяжитесь со стойкой.', ['rooms','call'],roomMenu)
+ if(/(?:[2-9]|\d{2,}|два|три|четыре|несколько) номер/.test(q))return say('Для нескольких номеров сообщите даты, число гостей в каждом номере и пожелания по кроватям. Стойка проверит варианты и общую стоимость.', ['request','call'],roomMenu)
+ if(/(?:\d+|два|три|четыре|пять) (?:дня|дней)/.test(q)&&!/ноч|сут/.test(q))return say('Расчёт ведётся по ночам. Сколько ночей вы останетесь? Можно указать даты, например «с 10 по 13 августа».',[],['1 ночь','2 ночи','3 ночи','7 ночей'])
+ const trip=tripDates(q,hotelDate())
+ if(trip?.error)return say(trip.error,[],roomMenu)
+ if(trip)state.arrival=trip.arrival
+ if(!trip?.nights&&/на (?:\d+ |две |три )?недел|за недел|^недел/.test(q)) {
+   const w=q.match(/(\d{1,2}|две|три) недел/)?.[1]||1
+   q+=' '+7*(amounts[w]||Number(w))+' ночей'
+ }
+ if(trip?.nights)q+=' '+trip.nights+' ночей'
  const nights = q.match(/(?:^|\s)(\d{1,3}|одну|одна|две|три|четыре|пять|шесть|семь)\s*(?:ноч|сут)/)
  const persons = q.match(/(?:нас |на |для |^)(\d{1,2})\s*(?:гост|чел|взрос|персон|мест|$)/)
  const count = persons ? +persons[1] : /вчетвером|четверо|четырех|нас пятеро/.test(q)?4:
    /втроем|трое|троих|три гост|три взросл|три человек|трехмест/.test(q)?3:
    /вдвоем|двое|двоих|мы пара|два гост|два человек|двух человек|два взросл|двое взрослых/.test(q)?2:
-   /один гост|одного|я один|еду одна|на одного/.test(q)?1:0
+   /один гост|одного|я один|еду одна|на одного|одна гостья|один человек/.test(q)?1:0
  const kind = /комфорт|повышенн|диван/.test(q)?'comfort':/одномест|дешев|эконом/.test(q)?'single':
    /двухмест|раздельн|отдельн.*кроват|две кроват|широк.*кроват|дополнительн.*мест/.test(q)?'double':''
- if (!kind&&!count&&!nights&&!/брон|подоб|цен|стоим|сколько стоит|почем|дешев|эконом|номер|тариф|свобод|наличи|прожив|прожить|жить|комнат|посчита|рассчит|места|сутки|ночь|сравни|кроват/.test(q))
+ if (!trip&&!kind&&!count&&!nights&&!/брон|подоб|цен|стоим|сколько стоит|почем|дешев|эконом|номер|тариф|свобод|наличи|прожив|прожить|жить|комнат|посчита|рассчит|места|сутки|ночь|сравни|кроват/.test(q))
    return ask('Уточните, пожалуйста, что вас интересует. Например, «Где оставить багаж?» или «Сколько стоит номер на две ночи?». Если вопрос срочный, позвоните на стойку.')
  if (count>3 || (persons && !count)) {
    delete state.count; delete state.kind; delete state.nights
    return ask('Самый вместительный из указанных номеров рассчитан на троих с дополнительным местом. Для нескольких номеров сообщите администратору даты и состав группы.', ['Спецпредложения','Сравнить номера'])
  }
+ if (/наличи|свобод|есть ли места/.test(q)&&!nights&&!count&&!kind)return say('Свободные номера и точные цены показывает форма бронирования. Выберите дату заезда или укажите даты и число гостей здесь.', ['book','call'],roomMenu,'room')
  if (nights) {
    const n = amounts[nights[1]] || Number(nights[1])
    if(!n)return say('Укажите хотя бы одну ночь.',[],['1 ночь','2 ночи','3 ночи'])
@@ -122,11 +161,11 @@ function quote(q,state,say,ask) {
  const nightsText=state.nights?' за '+state.nights+' '+(({one:'ночь',few:'ночи'}[new Intl.PluralRules('ru').select(state.nights)]||'ночей')):' за сутки'
  if(!state.kind) {
    const prices = Object.entries(rooms).map(([k,[label,price]])=>'• '+label.toLowerCase()+' — от '+rub(price*(state.nights||1)))
-   return say('Стоимость'+nightsText+' без питания\n'+prices.join('\n')+'\nСколько человек едет?', ['rooms','book'],roomMenu,'room')
+   return say((state.arrival?'Заезд '+state.arrival.split('-').reverse().join('.')+'. ':'')+'Стоимость'+nightsText+' без питания\n'+prices.join('\n')+'\nСколько человек едет?', ['rooms','book'],roomMenu,'room')
  }
  const [name,price,details]=rooms[state.kind]
  const third=state.count===3
- return say(name+'. '+details+' '+(third?'Третье место предоставляется по запросу. Согласуйте его наличие и доплату до бронирования. ':'')+
+ return say((state.arrival?'Заезд '+state.arrival.split('-').reverse().join('.')+'. ':'')+name+'. '+details+' '+(third?'Третье место предоставляется по запросу. Согласуйте его наличие и доплату до бронирования. ':'')+
  'Ориентир'+nightsText+' — от '+rub(price*(state.nights||1))+' без питания'+(third?' и доплаты за третье место':'')+'. '+(state.nights?'Точную цену на даты поездки покажет форма бронирования.':'На сколько ночей планируете остаться?'),
  third?['double','call','request']:[state.kind,'book'],state.nights?['Сравнить номера','Повышенный комфорт','Завтрак','Сначала']:['1 ночь','2 ночи','3 ночи','7 ночей'],'room')
 }

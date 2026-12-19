@@ -47,3 +47,16 @@ test('two intents and parking follow up',()=>{
  reply('парковка',state)
  assert.match(reply('а сколько стоит?',state).text,/парковки/)
 })
+
+test('date ranges, week and distinct requests',()=>{
+ const state={}
+ const result=reply('на двоих с 28 декабря 2099 по 3 января 2100',state)
+ assert.equal(state.arrival,'2099-12-28')
+ assert.equal(state.nights,6)
+ assert.match(result.text.replace(/\s/g,''),/16500/)
+ assert.match(reply('с 31 по 32 мая',state).text,/Проверьте/)
+ assert.match(reply('на двоих на неделю').text.replace(/\s/g,''),/19250/)
+ assert.match(reply('2 номера').text,/нескольких/)
+ assert.match(reply('парковка и вай фай').text,/Wi-Fi/)
+ assert.match(reply('с 20 по 23 декабря').text,/3 ночи/)
+})
