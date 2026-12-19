@@ -68,6 +68,11 @@ export function normalize(raw){
 }
 const groupChoices=['Обычные туристы','Студенты другого вуза','Абитуриенты РАНХиГС','Спортивная команда','Делегация','Федеральный тариф']
 function groupReply(q,state,say){
+ // A separate party must re-establish eligibility, dates and layout.
+ if(/(?:^|[^а-я])(?:друг(?:ая|ой|ую)|нов(?:ая|ой|ую)|отдельн(?:ая|ой|ую))\s+групп[ауы](?=$|[^а-я])/.test(q)){
+   for(const k of ['group','waitingGroup','plan','explicitStandard','layout','arrival','month','nights','count','kind','extra','compare'])delete state[k]
+   state.waitingGroup=true
+ }
  if(state.group&&state.topic==='group'&&(state.month||state.arrival)&&!state.nights&&/^\d{1,3}$/.test(q))q+=' ночей'
  const size=q.match(/(?:^|[^\d])(\d{1,4})\s*(?:чел|гост|взрос|участник|турист|спортсмен|студент|абитуриент|сотрудник|делегат|персон)/)
    ||q.match(/(?:нас |группа из |команда из |делегация из |группа |составе |на |для )(\d{1,4})(?=$|[,.!? ](?!\d|ноч|сут|дн|недел|январ|феврал|март|апрел|мая|июн|июл|август|сентябр|октябр|ноябр|декабр|номер))/)
