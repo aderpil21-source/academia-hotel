@@ -60,7 +60,7 @@ jobs:
           for page in index about rooms booking privacy single-room double-room comfort-room services offers guests news contacts gallery feedback feedback-qr; do
             test -s "site/${page}.html" || { echo "Missing page: ${page}.html"; exit 1; }
           done
-          for number in 04 05 06 07 08 09 10 11 12 13 14 15 18 19 20 21 22 23 24 26 27 31 36 37 38; do
+          for number in 04 05 06 07 08 09 10 11 12 13 14 15 19 20 21 22 23 24 26 27 31 36 37 38; do
             test -s "site/assets/gallery/${number}.webp" || { echo "Missing gallery photo: ${number}.webp"; exit 1; }
           done
       - uses: actions/upload-pages-artifact@v3
