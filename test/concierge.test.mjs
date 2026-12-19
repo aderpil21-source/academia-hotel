@@ -36,7 +36,7 @@ test('specific requests before generic keywords',()=>{
  ['есть ли номер для гостей с ОВЗ',/ограниченными/],['в номере нет горячей воды',/Позвоните/],
  ['нам нужен утюг',/Гладильные/],['кошку можно?',/питомцем/],['как добраться от вокзала',/Артиллерийская/],
  ['мы приедем ночью',/круглосуточно/],['где находится парковка',/парковка/],['едем с ребенком',/возраст/],
- ['где можно распечатать документы',/Печать/],['цена для студентов',/заезда/],
+ ['где можно распечатать документы',/Печать/],['цена для студентов',/другом вузе/],
  ['где мой номер брони',/брон/],['есть wifi?',/бесплатный/]
  ]) assert.match(reply(q).text,expected,q)
 })
@@ -78,7 +78,8 @@ test('selected tariff and local hints',()=>{
  const s={}
  reply('Нас двое с 25 декабря по 28 декабря',s)
  assert.equal(s.nights,3)
- assert.match(reply('А для абитуриента?',s).text.replace(/\s/g,''),/8700/)
+ assert.match(reply('А для абитуриента?',s).text,/Западный филиал/)
+ assert.match(reply('Да',s).text.replace(/\s/g,''),/8700/)
  assert.match(reply('А с парковкой?',s).text.replace(/\s/g,''),/9600/)
  assert.match(reply('Без парковки',s).text.replace(/\s/g,''),/8700/)
  const saved={...s}
@@ -176,7 +177,9 @@ test('group size, dates, eligibility and booking handoff',()=>{
  const s={}
  const ask=q=>reply(q,s)
  assert.doesNotMatch(ask('20 человек').text,/₽/)
- assert.match(ask('Мы студенты').text,/дату/)
+ assert.match(ask('Мы студенты').text,/качестве/)
+ assert.match(ask('Едем как студенты').text,/вузах/)
+ assert.match(ask('Да').text,/дату/)
  const students=ask('с 5 по 8 июля')
  assert.match(students.text.replace(/\s/g,''),/87000₽/)
  assert.deepEqual(students.links,['call'])
@@ -188,11 +191,11 @@ test('group size, dates, eligibility and booking handoff',()=>{
  assert.match(ordinary.text.replace(/\s/g,''),/202500₽/)
  assert.deepEqual(ordinary.links,['groupBook'])
  assert.deepEqual(reply('Двухместный с 5 июля на 2 ночи',{}).links,['book'])
- assert.deepEqual(reply('Один абитуриент с 5 июля на 2 ночи',{}).links,['call'])
- assert.match(reply('20 абитуриентов с 23 по 26 декабря',{}).text.replace(/\s/g,''),/72000₽/)
- assert.match(reply('20 человек делегация на 3 ночи с 5 июля',{}).text,/Делегация/)
- assert.match(reply('20 студентов с 5 апреля на 3 ночи',{}).text.replace(/\s/g,''),/58500₽/)
- assert.match(reply('20 спортсменов с 5 по 8 июля',{}).text.replace(/\s/g,''),/136800₽.*120000₽/)
+ assert.deepEqual(confirmed('Один абитуриент с 5 июля на 2 ночи').links,['call'])
+ assert.match(confirmed('20 абитуриентов с 23 по 26 декабря','Едем как абитуриенты').text.replace(/\s/g,''),/72000₽/)
+ assert.match(confirmed('20 человек делегация на 3 ночи с 5 июля').text,/Делегация/)
+ assert.match(confirmed('20 студентов с 5 апреля на 3 ночи','Едем как студенты').text.replace(/\s/g,''),/58500₽/)
+ assert.match(confirmed('20 спортсменов с 5 по 8 июля').text.replace(/\s/g,''),/136800₽.*120000₽/)
 })
 
 test('a different group starts without previous dates or discounts',()=>{
@@ -207,9 +210,68 @@ test('a different group starts without previous dates or discounts',()=>{
 })
 
 test('group formula shows the unit price, rooms and nights',()=>{
- const bill=reply('20 студентов с 5 по 8 июля',{}).text.replace(/\s/g,'')
+ const bill=confirmed('20 студентов с 5 по 8 июля','Едем как студенты').text.replace(/\s/g,'')
  assert.match(bill,/5700₽×10×3=171000₽/)
  assert.match(bill,/2900₽×10×3=87000₽/)
  assert.match(bill,/84000₽/)
- assert.match(reply('20 делегатов с 4 по 6 мая',{}).text,/Делегация/)
+ assert.match(confirmed('20 делегатов с 4 по 6 мая').text,/Делегация/)
+})
+
+function confirmed(...phrases){
+ const s={}
+ for(const phrase of phrases){
+   const answer=reply(phrase,s)
+   assert.equal(answer.category,true,phrase)
+   assert.doesNotMatch(answer.text,/₽/,phrase)
+   assert.equal(s.plan,undefined)
+ }
+ assert.equal(s.question,'eligibility')
+ return reply('Да',s)
+}
+test('group role does not decide the purpose or grant eligibility',()=>{
+ for(const start of ['20','Нас 20','20 студентов','Нас 20 студентов другого вуза с 5 по 8 июля','20 абитуриентов','Нас 20 сотрудников РАНХиГС']){
+   const s={}
+   const r=reply(start,s)
+   for(const option of ['Делегация','Спортивная команда','Коллектив','Обычные туристы','Не уверен'])assert.ok(r.choices.includes(option),start)
+   assert.equal(s.count,20)
+   assert.equal(s.plan,undefined)
+   assert.doesNotMatch(r.text,/₽/)
+   assert.deepEqual(reply('Не уверен',s).links,['call'])
+ }
+ const first='20 студентов с 5 по 8 июля'
+ for(const [button,label] of [['Делегация','Делегация'],['Спортивная команда','Спортивный']]){
+   const r=confirmed(first,button)
+   assert.ok(r.text.includes(label))
+   assert.doesNotMatch(r.text,/Студент/)
+   assert.deepEqual(r.links,['call'])
+ }
+ assert.match(confirmed(first,'Коллектив','Рабочий коллектив','Сотрудники РАНХиГС').text,/Сотрудник/)
+ assert.match(confirmed(first,'Федеральный тариф').text,/Федеральный/)
+})
+test('uncertainty and mistakes lead to reception and retain the trip without a tariff',()=>{
+ for(const correction of ['Нет','Не уверен','Неверная категория','Это не наш тариф','Нет, мы не делегация','Не та категория','Вы ошиблись','У нас смешанная группа']){
+   const s={}
+   reply('20 студентов с 5 по 8 июля',s)
+   reply('Делегация',s)
+   if(correction!=='Нет')reply('Да',s)
+   const result=reply(correction,s)
+   assert.deepEqual(result.links,['call'],correction)
+   assert.equal(s.plan,undefined)
+   assert.doesNotMatch(result.text,/₽/)
+   assert.ok(reply('Выбрать категорию',s).choices.includes('Коллектив'))
+   const ordinary=reply('Обычные туристы',s)
+   assert.deepEqual(ordinary.links,['groupBook'])
+   assert.match(ordinary.text.replace(/\s/g,''),/171000₽/)
+ }
+})
+test('retain confirmed category for dates only, ask again if party changes',()=>{
+ const s={}
+ for(const q of ['20 студентов','5 июля на 3 ночи','Едем как студенты','Да'])reply(q,s)
+ assert.match(reply('А на 4 ночи?',s).text,/Студент/)
+ assert.equal(reply('Теперь нас 25',s).category,true)
+ assert.equal(s.plan,undefined)
+ const a={}
+ reply('20 человек',a)
+ reply('Коллектив',a)
+ assert.deepEqual(reply('Творческий коллектив',a).links,['call'])
 })

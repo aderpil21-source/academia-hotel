@@ -1,4 +1,4 @@
-import {identify,receipt,rates,menus} from './rates.mjs?v=guide-2'
+import {identify,receipt,rates,menus} from './rates.mjs?v=guide-3'
 import {hotelDate, nextDate} from './booking-dates.mjs'
 
 const months='января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ')
@@ -41,7 +41,7 @@ function tripDates(q,today) {
  return {arrival,nights:(Date.parse(departure)-Date.parse(arrival))/86400000}
 }
 // Guest dialogue is kept only in the open page.
-export const home = ['Номера','Все тарифы','Моя бронь','Я в гостинице','Как добраться','Яндекс Go · до гостиницы','Яндекс Go · от гостиницы','Что посмотреть?','Администратор']
+export const home = ['Рассчитать стоимость','Моя бронь','Как добраться','Я в гостинице']
 const roomMenu = ['Один гость','Нас двое','Нас трое','С ребёнком','Сравнить номера']
 const serviceMenu = ['Завтрак','Wi-Fi','Багаж','Парковка','Такси от гостиницы','Помощь в номере']
 const travelMenu = ['Остров Канта','Музей янтаря','Амалиенау','Куда в дождь?']
@@ -66,13 +66,97 @@ export function normalize(raw){
  .replace(/абитур[ие]ент|абитуриэнт|абитурент/g,'абитуриент').replace(/студентческ|студенчиск/g,'студенческ').replace(/парковкк|парковк|парковочн|парковкаа|порковк/g,'парковк')
  .replace(/двух мест|двухмесн|двумест|2 мест/g,'двухмест').replace(/одномесн|одно мест|1 мест/g,'одномест').replace(/тариф[ф]+/g,'тариф').replace(/раскладушк/g,'раскладн')
 }
-const groupChoices=['Обычные туристы','Студенты другого вуза','Сотрудники РАНХиГС','Абитуриенты РАНХиГС','Спортивная команда','Делегация','Федеральный тариф']
+const groupChoices=['Делегация','Спортивная команда','Коллектив','Обычные туристы','Учёба или работа','Не уверен']
+const academicRoles={Студент:'Едем как студенты',Абитуриент:'Едем как абитуриенты',Сотрудник:'Сотрудники РАНХиГС'}
+const checks={
+ Студент:'Все гости учатся в других вузах, вне РАНХиГС?',
+ Абитуриент:'Все гости поступают в Западный филиал РАНХиГС?',
+ Сотрудник:'Все гости работают в Западном филиале на полную ставку и не живут постоянно в Калининградской области?',
+ delegation:'Это делегация РАНХиГС или есть обращение от органа власти?',
+ sport:'Вы едете спортивной командой по обращению органа власти или спортивной федерации?',
+ federal:'Все едут в служебную командировку по заявке федерального органа исполнительной власти?'
+}
+function clearCategory(s){
+ for(const key of ['plan','academicLabel','candidate','role','question','verified'])delete s[key]
+}
+function categoryHelp(state,say){
+ clearCategory(state)
+ state.step='purpose'
+ state.question='purpose'
+ return say('Позвоните администратору. Он поможет подобрать тариф и уточнит условия поездки.',['call'],['Выбрать категорию','Сначала'],'help')
+}
+function guideGroup(s,say){
+ const check=s.candidate
+ const gate=check==='academic'?s.role:check?.startsWith('sport')?'sport':check
+ const purpose=groupChoices.map(label=>label==='Учёба или работа'&&s.role?academicRoles[s.role]:label)
+ const screens={
+   purpose:[(s.count?'Гостей — '+s.count+'. ':'')+(s.role?'В каком качестве едет ваша группа?':'Кто едет и с какой целью?'),purpose],
+   collective:['Что за коллектив едет?', ['Рабочий коллектив','Творческий коллектив','Спортивная команда','Делегация','Учёба или работа','Другой коллектив']],
+   affiliation:['Кто входит в группу?', [...Object.values(academicRoles),'Федеральный тариф','Смешанная группа','Не уверен']],
+   eligibility:[checks[gate],['Да','Нет','Выбрать категорию','Не уверен']]
+ }
+ let [prompt,buttons]=screens[s.question]
+ if(s.question==='eligibility'&&!s.groupIntent&&!(s.count>1))prompt=prompt.replace('Все гости учатся в других вузах, вне РАНХиГС?', 'Вы учитесь в другом вузе, вне РАНХиГС?').replace('Все гости поступают','Вы поступаете').replace('Все гости работают','Вы работаете').replace('не живут','не живёте')
+ s.step='purpose'
+ return {...say(prompt,[],buttons,'room'),category:true}
+}
+function confirmedByGuest(q,s){
+ if(/^(?:да|да все|подтверждаю|да, все)[.! ]*$/.test(q))return true
+ if(s.candidate==='academic')return /^(?:все|все из других вузов)[.! ]*$/.test(q)&&(q==='все'||s.role==='Студент')
+ return /^(?:да, )?есть(?: обращение| заявка)?[.! ]*$/.test(q)
+}
+const groupWord=/групп[ауыойе]|коллектив|команд(?:а|ой|у|ы)(?: |$|[,.!?])|нас много|делегац|делегат|спортсмен|спортивн[а-я]* (?:тариф|сбор)|на соревнован/
+function qualify(q,s,plan,previousCount){
+ const isGroup=s.count>3||s.groupIntent||(!s.count&&s.question&&s.question!=='eligibility')
+ const changed=previousCount&&s.count&&s.count!==previousCount
+ if(changed&&(previousCount>3||isGroup))clearCategory(s)
+ if(/^выбрать категорию$/.test(q)){clearCategory(s);s.question='purpose';return}
+ if(s.question==='eligibility'&&confirmedByGuest(q,s)){
+   s.plan=s.candidate
+   if(s.role)s.academicLabel=s.role
+   s.verified=true
+   delete s.question
+   delete s.candidate
+   delete s.role
+   return
+ }
+ if(/учеба или работа|рабочий коллектив|трудовой коллектив|коллеги|сотрудник|командировк/.test(q)&&!plan){
+   clearCategory(s);s.question='affiliation';return
+ }
+ if(/коллектив|^команда$/.test(q)&&!plan){
+   clearCategory(s);s.question='collective';return
+ }
+ if(!plan){
+   if(isGroup&&!s.plan&&!s.question)s.question='purpose'
+   return
+ }
+ const role=plan==='academic'?(/абитур|поступ|документ/.test(q)?'Абитуриент':/студен/.test(q)?'Студент':'Сотрудник'):null
+ if(s.verified&&s.plan===plan&&(!role||role===s.academicLabel))return
+ if(s.verified&&s.plan==='sport'&&/^sport(20|30)$/.test(plan)){s.plan=plan;return}
+ const explicitRole=/едем как|^как |^по (?:студен|тариф)|^тариф для|^студенческий тариф/.test(q)
+ const conflicting=/делегац|делегат/.test(q)&&/спортив|спортсмен|соревнован/.test(q)
+ const alreadyAsked=s.question==='affiliation'||s.question==='purpose'&&s.role===role
+ clearCategory(s)
+ if(conflicting){s.question='purpose';return}
+ if(isGroup&&role&&!explicitRole&&!alreadyAsked){
+   s.role=role;s.question='purpose';return
+ }
+ const unclear=role==='Студент'&&!/друг(?:ого|их) вуз/.test(q)||role==='Сотрудник'||role==='Абитуриент'&&!/западн/.test(q)
+ if((isGroup||unclear)&&plan!=='standard'&&plan!=='base'){
+   s.candidate=plan
+   if(role)s.role=role
+   s.question='eligibility'
+   return
+ }
+ s.plan=plan
+ if(role)s.academicLabel=role
+}
 const helpText='Администратор поможет с вашим вопросом. Нажмите на номер, чтобы позвонить в любое время.'
 function handoff(say,text=helpText){return say(text,['call'],['Сначала'],'help')}
 function quote(q,state,say,ask){
  if(/люкс|сьют|семейный номер|полулюкс/.test(q))return handoff(say,'По этой категории позвоните администратору.')
  if(/(?:^| )(?:[2-9]|\d{2,}|два|три|четыре|несколько) номер/.test(q))return handoff(say,'Для нескольких номеров сообщите администратору состав группы или напишите здесь число гостей.')
- if(/(?:студент|абитур).*(?:родител|сопровождающ|преподавател)|(?:родител|сопровождающ).*(?:студент|абитур)|смешанн/.test(q))return handoff(say,'У гостей могут быть разные условия. Администратор поможет рассчитать размещение.')
+ if(/(?:студент|абитур).*(?:родител|сопровождающ|преподавател)|(?:родител|сопровождающ).*(?:студент|абитур)|смешанн/.test(q))return categoryHelp(state,say)
  const dates=tripDates(q,hotelDate())
  const month=dates?0:namedMonth(q)
  const plan=identify(q,state)
@@ -83,30 +167,35 @@ function quote(q,state,say,ask){
  const duration=q.match(/(?:^|\s)(\d+|одну|одна|две|три|четыре|пять|шесть|семь)\s*(?:ноч|сут)/)
  const week=q.match(/(?:(\d+|две|три) )?недел/)
  const nights=dates?.nights??(duration?Number(amounts[duration[1]]||duration[1]):week?7*(amounts[week[1]]||Number(week[1]||1)):/на ночь|на сутки|за сутки|за ночь/.test(q)?1:undefined)
- const group=/групп[ауы]|команда из|нас много/.test(q)
+ const group=groupWord.test(q)||/мы (?:студенты|абитуриенты|сотрудники)|^коллеги/.test(q)
  const option=/раскладн|доп(?:олнительн[а-я]*|\.?) (?:кроват|мест)|обычн[а-я]* кроват|допмест/.test(q)
  if(!dates&&!month&&!kind&&count==null&&nights==null&&!plan&&!group&&!option&&!/номер|тариф|подоб|стоимость проживания|прожив|посчита|рассчит|брон|ночь|свобод|наличи|сравни|места|сутки|комнат|дней|сезон|по трое|^((а )?(цена|цены|стоимость|сколько стоит|почем|сколько с меня))[ ?!.]*$/.test(q))
    return handoff(say,'Этот вопрос лучше уточнить у администратора. Нажмите на номер, чтобы позвонить.')
  const s={...state}
- if(plan){
-   s.plan=plan
-   if(plan==='academic')s.academicLabel=/абитур|поступ|документ/.test(q)?'Абитуриент':/студен/.test(q)?'Студент':'Сотрудник'
- }
  if(count!==undefined){
    if(!count||count>999)return handoff(say,'Уточните число гостей у администратора.')
    if(s.count!==count&&s.count){delete s.extra;delete s.kind}
    s.count=count
  }
- if(group&&!count&&!s.count)s.groupIntent=true
+ if((group||/^учеба или работа$/.test(q))&&!count&&!s.count)s.groupIntent=true
+ if(count&&count<=3)delete s.groupIntent
+ const input=q.replace(/ тариф$/,'')
+ const intended=plan||(/обычн[а-я]* турист|самостоятельно|личная поездка|просто отдыха|^(?:мы )?туристы[.! ]*$/.test(input)?'standard':null)
+ if(!intended&&s.count>3&&!state.count&&!state.groupIntent&&(s.plan||s.question==='eligibility')){
+   const role=s.academicLabel||s.role
+   clearCategory(s)
+   if(role)s.role=role
+ }
+ qualify(input,s,intended,state.count)
  if(kind)s.kind=kind
- if(!s.count&&!s.groupIntent&&!/^sport|delegation/.test(s.plan||'')){
+ if(!s.count&&!s.groupIntent&&!/^sport|delegation/.test(s.plan||s.candidate||'')){
    if(kind)s.count=kind==='single'?1:2
    else if(/(?:^| )я (?:студент|абитур|сотрудник|еду поступать|работаю)|^еду поступать/.test(q))s.count=1
  }
  if(dates?.arrival){s.arrival=dates.arrival;delete s.month}
  else if(month||dates?.error||/изменить даты/.test(q)){delete s.arrival;s.month=month}
  if(/изменить даты/.test(q))delete s.nights
- if(/изменить число гостей/.test(q)){delete s.count;delete s.kind;delete s.extra}
+ if(/изменить число гостей/.test(q)){if(s.count>3)clearCategory(s);delete s.count;delete s.kind;delete s.extra}
  if(nights!==undefined)s.nights=nights
  if(/\d+ (?:дня|дней)/.test(q)&&!nights)delete s.nights
  const badNights=s.nights!=null&&(!Number.isInteger(s.nights)||s.nights<1||s.nights>366)
@@ -122,13 +211,19 @@ function quote(q,state,say,ask){
  }
  if(s.count===3&&!s.extra)s.extra='bed'
  if(s.count&&!s.kind)s.kind=s.count===1?'single':'double'
- if(s.count>3&&!s.plan&&/турист/.test(q))s.plan='standard'
  const save=()=>{for(const key of Object.keys(state))if(!(key in s))delete state[key];Object.assign(state,s)}
  const special=s.plan&&s.plan!=='standard'
- const min=s.plan==='delegation'?10:s.plan?.startsWith('sport')?15:0
+ const proposed=s.candidate||s.plan
+ const min=proposed==='delegation'?10:proposed?.startsWith('sport')?15:0
  if(s.count&&s.count<min){
-   if(!plan&&state.plan)delete state.plan
-   return say('Этот тариф не подходит. Минимум гостей — '+min+'.',['call'],['Стандартный тариф','Сначала'],'help')
+   clearCategory(s)
+   save()
+   return say('Этот тариф не подходит. Минимум гостей — '+min+'. Уточните условия у администратора.',['call'],['Выбрать категорию','Стандартный тариф'],'help')
+ }
+ if(s.question){
+   save()
+   if(/^(?:наличие мест|свободные места|есть ли места|забронировать|продолжить бронирование)[ !?]*$/.test(input))return categoryHelp(state,say)
+   return guideGroup(state,say)
  }
  if(s.extra==='fold'&&!rates[s.plan||'standard']?.fold&&s.plan!=='sport')return say('Для этого тарифа указана только обычная дополнительная кровать.',['call'],['Обычная кровать'])
  if(s.count===3&&s.kind!=='double'||s.count===2&&s.kind==='single')
@@ -139,10 +234,6 @@ function quote(q,state,say,ask){
    return say('Проверьте свободные номера в форме бронирования.',['book'],['Рассчитать стоимость'])
  }
  save()
- if(s.count>3&&!s.plan){
-   state.step='purpose'
-   return say('Гостей — '+s.count+'. Кто едет? Подберу подходящий тариф.',[],groupChoices,'room')
- }
  if(!s.arrival||!s.nights||!s.count){
    const fields=['arrival','nights','count'].filter(k=>!s[k])
    const labels={arrival:'дату заезда',nights:'число ночей',count:'число гостей'}
@@ -155,7 +246,7 @@ function quote(q,state,say,ask){
  state.step='done'
  const choices=s.plan==='sport'?['Спортивный-20','Спортивный-30']:s.count>3?['По двое','По одному','Повышенный комфорт']:s.count===3?['Обычная кровать','Раскладная кровать','Без допместа']:['Двухместный стандарт','Повышенный комфорт',s.parking?'Без парковки':'Добавить парковку']
  const bill=receipt(s)
- return {...say(bill.text,special?['call']:[s.count>3?'groupBook':'book'],['Изменить даты','Изменить число гостей',...choices,'Все тарифы'],'room'),detail:bill.detail,quote:true}
+ return {...say(bill.text,special?['call']:[s.count>3?'groupBook':'book'],[...(s.count>3?['Не та категория']:[]),'Изменить даты','Изменить число гостей',...choices,'Все тарифы'],'room'),detail:bill.detail,quote:true}
 }
 
 export function reply(raw, state = {}) {
@@ -165,6 +256,7 @@ export function reply(raw, state = {}) {
    for(const k of Object.keys(state))delete state[k]
  }
  if(/^(?:я )?(?:хочу )?(?:начать заново|сбросить диалог|очистить чат)$/.test(q))return reply('Сначала',state)
+ if(/^\d{1,3}$/.test(q)&&(!state.topic||state.step==='purpose'))return reply(q+' гостей',state)
  if(state.topic==='room'&&/^\d{1,3}$/.test(q)){
    if(state.step==='done'&&state.plan==='sport'&&/^(20|30)$/.test(q))return reply('Спортивный-'+q,state)
    return reply(q+(state.step==='nights'||state.step==='done'||state.count?' ночей':' гостей'),state)
@@ -179,6 +271,8 @@ export function reply(raw, state = {}) {
    for(const k of Object.keys(state)) delete state[k]
    return say('Чем помочь?')
  }
+ if(/не та категор|другая категор|не наш тариф|неверн[а-я]* (?:выбр|подоб)|не наш[аи]? категори|категори[а-я]* (?:не та|неверн|неправил|не подход)|не (?:тот|наш) тариф|тариф (?:не тот|не подход|неверн)|ошиб(?:ся|лась|лись|ка)|ошиба|неверно|неправильно|не так понял|не то выбра|не тот вариант|^нет[,!?. ]|не (?:делегац|студент|спортсмен|спортивн|команд[ау]|абитур|сотрудник)|не уверен|не зна(?:ю|ем)|не определил|трудно сказать|как выбрать категори|без заявки|обращения нет|заявки нет|не подходим|не подходит|нет такого варианта|нет моего варианта|нет нашего варианта|не наш вариант|неверная категор|неправильная категор|не угадал|не нашел|не нашли|затрудня|сомнева|другой коллектив|творческий коллектив|смешанн|не все|^нет$|без (?:обращен|заявк)|нет (?:обращен|заявк)/.test(q)&&(state.question||state.plan||state.count||groupWord.test(q)||/категори|тариф/.test(q)))return categoryHelp(state,say)
+ if(/^выбрать категорию$/.test(q)||state.question==='eligibility'&&confirmedByGuest(q,state))return quote(q+' тариф',state,say,ask)
  if(/не (?:наш[её]л|нашла|нашли|подходит|помог|то что|вижу|могу выбрат|знаю что выбрать)|не вижу своего|нет в списке|не подходит ни один|нет (?:своего|такого|моего|нашего|нужного|подходящего|вариант|ответа)|(?:вариант|ответ)[а-я]* (?:нет|не подош)|ничего не|другой вариант|позвонить администратору|^нет[!?. ]*$/.test(q))return handoff(say)
  if(/^изменить (?:даты|число гостей)$/.test(q))return quote(q+' тариф',state,say,ask)
  const parts=q.split(/\s*(?:\?\s+|,\s*а\s+|\s+и\s+(?=где|как |когда|можно|есть ли|во сколько|сколько стоит|какой|что |вай|wi\s*fi|багаж|завтрак))\s*/).filter(Boolean)
@@ -209,8 +303,12 @@ export function reply(raw, state = {}) {
    return ask('Уточните возможность размещения с питомцем до оплаты. Сообщите администратору вид и размер животного.')
  if (/ребен|дет[ьеияс]|малыш|кроватк/.test(q))
    return say('Перед бронированием сообщите администратору число взрослых и возраст детей. В двухместном стандарте дополнительное место предоставляют по запросу. Стоимость и наличие детской кроватки уточните отдельно.', ['double',...contact],['Завтрак','Заезд и выезд','Багаж'])
- if(/студент[а-я]* (?:западного филиала|ранхигс|президентской академии)/.test(q)&&!/другого вуза/.test(q))return ask('В этом тарифе указаны студенты других вузов. Условия для студентов РАНХиГС уточните на стойке.',['Все тарифы'])
+ if(/студент[а-я]* (?:западного филиала|ранхигс|президентской академии)/.test(q)&&!/другого вуза|делегац|спортив|соревнован/.test(q)&&!groupWord.test(q)&&!(state.count>3)&&!/(?:нас |^)(?:[4-9]|\d{2,}) /.test(q)){
+   clearCategory(state)
+   return ask('Условия для студентов РАНХиГС уточните у администратора.',['Все тарифы'])
+ }
  if(/турагент|туроператор|агентств|агентск/.test(q))return say('Условия агентского договора уточните у гостиницы.',['mail','call'])
+ if(state.question&&/сотрудник|коллег|командировк/.test(q)||groupWord.test(q)||/^учеба или работа$|^коллеги$|^сотрудники$|^мы туристы[.! ]*$|^самостоятельно$|^личная поездка$|^просто отдыха/.test(q)||/\d+ *(?:чел|гост|участник|турист|сотрудник|персон)/.test(q)&&/тариф|скид|льгот|стои|сотрудник|брон/.test(q))return quote(q+' тариф',state,say,ask)
  if(/все тариф|^тарифы[? ]*$|какие.*тариф|сравни.*тариф|спецтариф|льгот|скидк/.test(q)&&!identify(q,state))return say('Кто едет? Покажу условия и сравню цену со стандартной.',[],menus,'plans')
  if(/парков|стоянк/.test(q)&&/вай|wi\s*fi/.test(q))return say('Wi-Fi бесплатный. Гостевая парковка — 300 ₽ в сутки.', ['call','map'],serviceMenu)
  const selected=identify(q,state)

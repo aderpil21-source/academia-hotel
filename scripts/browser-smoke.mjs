@@ -65,6 +65,7 @@ try {
 
   const result = await command('Runtime.evaluate', {
     expression: '(' + exerciseGuestJourney.toString() + ')()',
+    awaitPromise: true,
     returnByValue: true,
   });
   assert.ok(!result.exceptionDetails, result.exceptionDetails?.exception?.description);
@@ -257,7 +258,7 @@ async function openPage(path, selector) {
   throw new Error('Page did not initialize: ' + path);
 }
 
-function exerciseGuestJourney() {
+async function exerciseGuestJourney() {
   const find = selector => document.querySelector(selector);
   function check(condition, message) {
     if (!condition) throw new Error(message);
@@ -312,12 +313,25 @@ function exerciseGuestJourney() {
   }
   const launcher = find('.chat-launch');
   launcher.click();
-  check(document.activeElement === find('#chat-input'), 'Chat input did not receive focus');
+  check(document.activeElement === find('#chatclose'), 'Mobile keyboard should stay closed');
+  const track=find('.chat .quick');
+  const dots=()=>Array.from(document.querySelectorAll('.prompt-dot'));
+  const checkPage=async index=>{
+    for(let i=0;i<90;i++){
+      if(Math.abs(track.scrollLeft-index*track.clientWidth)<2&&dots()[index]?.getAttribute('aria-current')==='true')return;
+      await new Promise(requestAnimationFrame);
+    }
+    throw new Error('Carousel and page indicator disagree at '+index);
+  };
+  check(find('#messages').scrollHeight<=find('#messages').clientHeight+1,'Greeting requires scrolling');
+  check(track.children.length===2 && dots().length===2,'Too many start actions');
+  find('.prompt-nav button:last-child').click();
+  await checkPage(1);
+  dots()[0].click();
+  await checkPage(0);
   const sample=find('.example-question');
   const firstExample=sample.textContent;
   check(sample.offsetHeight>0 && firstExample.includes('на двоих'), 'Question examples missing');
-  find('.chat-examples button').click();
-  check(sample.textContent!==firstExample,'Examples did not change');
   sample.click();
   check(find('#chat-input').value===sample.textContent && !find('#messages .user'), 'Example sent without editing');
   find('#chat-input').value='';
@@ -342,8 +356,21 @@ function exerciseGuestJourney() {
   check(!julyQuote.includes('Спортивный'),'Unrequested comparison');
   askGuest('Сначала');
   askGuest('Нас 20 человек');
-  const party=askGuest('Студенты другого вуза с 5 по 8 июля');
+  const purpose=askGuest('Студенты другого вуза с 5 по 8 июля');
+  check(!purpose.textContent.includes('₽')&&dots().length===3,'Group purpose skipped');
+  const select=label=>{
+    const button=Array.from(track.querySelectorAll('button')).find(b=>b.textContent===label);
+    check(button&&button.offsetHeight>=44,'Missing choice '+label);
+    button.click();
+    return find('#messages').lastElementChild;
+  };
+  dots()[2].click();
+  await checkPage(2);
+  check(select('Едем как студенты').textContent.includes('вузах'),'Student status skipped');
+  await checkPage(0);
+  const party=select('Да');
   check(party.textContent.replace(/\s/g,'').includes('87000₽')&&party.querySelector('a[href^="tel:"]')&&!party.querySelector('a[href*="bookonline24"]'),'Group rate or handoff failed');
+  check(select('Не та категория').querySelector('a[href^="tel:"]'),'Missing correction handoff');
   check(!julyQuote.includes('₽'),'Month alone produced a price');
   askGuest('Сначала');
   const unknown=askGuest('Сколько стоит аренда велосипеда?');
@@ -368,10 +395,9 @@ function exerciseGuestJourney() {
   const checkLink = upgrade.querySelector('a[href*="bookonline24.ru"]');
   const params = new URL(checkLink.href).searchParams;
   check(params.get('adultsCount') === '2' && params.get('toDate') === '03.01.2100', 'Chat handoff lost guests or dates');
-  const showOptions=find('.quick.has-options button[aria-expanded]');
-  check(showOptions&&showOptions.offsetHeight>0,'Missing more actions');
-  showOptions.click();
-  check(showOptions.getAttribute('aria-expanded')==='true','Actions did not expand');
+  check(dots().length>1 && track.scrollWidth>track.clientWidth,'Missing contextual suggestions');
+  dots()[1].click();
+  await checkPage(1);
   find('.chat-help').click();
   check(find('#messages').lastElementChild.querySelector('a[href="tel:+74012972377"]'),'Help number missing');
   check(find('#chat').scrollWidth <= find('#chat').clientWidth, 'Chat overflows');

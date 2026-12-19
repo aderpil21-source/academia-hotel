@@ -1,5 +1,5 @@
-import {reply,home,suggest} from './concierge.mjs?v=guide-2'
-import {departure,units} from './rates.mjs?v=guide-2'
+import {reply,home,suggest} from './concierge.mjs?v=guide-3'
+import {departure,units} from './rates.mjs?v=guide-3'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];const menu=$('#menu');menu.onclick=()=>{const v=$('#nav').classList.toggle('open');menu.setAttribute('aria-expanded',v)};$$('#nav a').forEach(a=>a.onclick=()=>{$('#nav').classList.remove('open');menu.setAttribute('aria-expanded','false')});const d=$('#request'),a=$('#arrive'),b=$('#depart'),g=$('#guests');
@@ -70,7 +70,11 @@ let chatOpener;
 function toggleChat(open) {
   chat.hidden = !open;
   chatLaunchers.forEach(button => button.setAttribute('aria-expanded', String(open)));
-  if (open) $('#chat-input').focus();
+  if (open) {
+    if(chat.classList.contains('intro'))greet()
+    const control=matchMedia('(pointer:coarse), (max-width:640px)').matches?$('#chatclose'):$('#chat-input')
+    control.focus({preventScroll:true})
+  }
   else chatOpener?.focus();
 }
 chatLaunchers.forEach(button => button.onclick = () => {
@@ -114,33 +118,121 @@ helpButton.className='chat-help'
 helpButton.textContent='Не нашли ответ на вопрос?'
 helpButton.onclick=()=>send(helpButton.textContent)
 $('#chat-form').after(helpButton)
-function prompts(choices) {
- quick.replaceChildren()
- for (const label of new Set(choices===home ? home : [...choices,'Сначала'])) {
+const pager=document.createElement('nav')
+pager.className='prompt-nav'
+pager.setAttribute('aria-label','Страницы подсказок')
+quick.after(pager)
+quick.setAttribute('role','region')
+quick.setAttribute('aria-label','Подсказки. Листайте по горизонтали')
+const reset=document.createElement('button')
+reset.type='button'
+reset.className='chat-reset'
+reset.textContent='Сначала'
+reset.onclick=()=>send('Сначала')
+$('#chatclose').before(reset)
+let currentPage=0
+function pageState(index){
+ currentPage=index
+ Array.from(pager.children).forEach((el,i)=>{
+   if(i===0)el.disabled=index===0
+   else if(i===pager.children.length-1)el.disabled=index===quick.children.length-1
+   else el.setAttribute('aria-current',String(i===index+1))
+ })
+}
+function goToPage(index){
+ const page=Math.min(quick.children.length-1,Math.max(index,0))
+ quick.scrollTo({left:page*quick.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+}
+quick.addEventListener('scroll',()=>{
+ if(!quick.clientWidth)return
+ const page=Math.round(quick.scrollLeft/quick.clientWidth)
+ if(page!==currentPage&&page>=0&&page<quick.children.length)pageState(page)
+},{passive:true})
+quick.addEventListener('keydown',e=>{
+ if(!['ArrowLeft','ArrowRight'].includes(e.key))return
+ e.preventDefault()
+ const buttons=[...quick.querySelectorAll('button')]
+ const item=buttons[buttons.indexOf(e.target)+(e.key==='ArrowRight'?1:-1)]
+ item?.focus({preventScroll:true})
+})
+quick.addEventListener('focusin',e=>{
+ const page=Array.from(quick.children).indexOf(e.target.parentElement)
+ if(page>=0&&page!==currentPage)goToPage(page)
+})
+function navButton(name,text,action){
+ const button=document.createElement('button')
+ button.type='button'
+ button.setAttribute('aria-label',name)
+ button.textContent=text
+ button.onclick=action
+ pager.append(button)
+ return button
+}
+function pageFor(labels,example=false){
+ const page=document.createElement('div')
+ page.className='prompt-page'
+ for(const label of labels){
    const button=document.createElement('button')
    button.type='button'
    button.textContent=label
    const ride=label==='Такси'||label==='Такси до гостиницы'||label===actions.taxiTo[0]?'taxiTo':label==='Такси от гостиницы'||label===actions.taxiFrom[0]?'taxiFrom':null
-   if(ride)button.textContent=actions[ride][0]
-   button.onclick=()=>ride?window.location.assign(actions[ride][1]):send(label)
-   quick.append(button)
+   if(example){
+     button.className='example-question'
+     button.setAttribute('aria-label','Вставить пример. '+label)
+     button.onclick=()=>chooseHint(label)
+   }else if(ride){
+     button.textContent=actions[ride][0]
+     button.onclick=()=>window.location.assign(actions[ride][1])
+   }else button.onclick=()=>send(label)
+   page.append(button)
  }
- quick.classList.remove('has-options','expanded')
- if(chat.classList.contains('guiding')&&quick.children.length>2){
-   quick.classList.add('has-options')
-   const toggle=document.createElement('button')
-   toggle.type='button'
-   toggle.textContent='Другие варианты'
-   toggle.setAttribute('aria-expanded','false')
-   toggle.onclick=()=>{
-     const open=quick.classList.toggle('expanded')
-     toggle.textContent=open?'Свернуть':'Другие варианты'
-     toggle.setAttribute('aria-expanded',String(open))
-     quick.scrollTop=0
+ quick.append(page)
+}
+function prompts(choices,category=false){
+ quick.replaceChildren()
+ pager.replaceChildren()
+ reset.hidden=chat.classList.contains('intro')
+ const {topic,step,count,parking}=conversation
+ const labels=[...new Set(choices)].filter(label=>label!=='Сначала')
+ if(!labels.length)labels.push('Сначала')
+ for(let i=0;i<labels.length;i+=2)pageFor(labels.slice(i,i+2))
+ if(!category&&topic==='room'){
+   const hints={
+     arrival:'Заезд завтра на две ночи',
+     nights:'На три ночи',
+     count:'Нас 20 человек',
+     done:count>3?'А если по одному?':parking?'А без парковки?':'А с парковкой?'
    }
-   quick.insertBefore(toggle,quick.children[1])
+   if(hints[step])pageFor([hints[step]],true)
  }
- quick.scrollTop=0
+ const pages=quick.children.length
+ pager.hidden=pages<2
+ navButton('Предыдущие подсказки','‹',()=>goToPage(currentPage-1))
+ Array.from(quick.children).forEach((page,i)=>{
+   const title=Array.from(page.children,b=>b.textContent).join(', ')
+   navButton('Подсказки '+(i+1)+' из '+pages+'. '+title,'',()=>goToPage(i)).className='prompt-dot'
+ })
+ navButton('Следующие подсказки','›',()=>goToPage(currentPage+1))
+ quick.scrollTo({left:0,behavior:'instant'})
+ pageState(0)
+}
+function greet(){
+ const hour=Number(new Intl.DateTimeFormat('ru',{hour:'numeric',hourCycle:'h23',timeZone:'Europe/Kaliningrad'}).formatToParts(new Date()).find(p=>p.type==='hour').value)
+ const greeting=hour<5?'Доброй ночи':hour<12?'Доброе утро':hour<18?'Добрый день':'Добрый вечер'
+ chat.classList.add('intro')
+ welcome.textContent=greeting+'! Когда вас ждать в Калининграде?'
+ const example=document.createElement('button')
+ example.className='example-question'
+ example.type='button'
+ example.textContent='Номер на двоих с 5 июля на три ночи'
+ example.setAttribute('aria-label','Вставить пример. '+example.textContent)
+ example.onclick=()=>chooseHint(example.textContent)
+ const note=document.createElement('small')
+ note.textContent='Не указывайте личные данные и номер брони.'
+ welcome.append(example,note)
+ messages.replaceChildren(welcome)
+ messages.scrollTop=0
+ prompts(home)
 }
 function bubble(text,user=false) {
  const el=document.createElement('div')
@@ -150,50 +242,6 @@ function bubble(text,user=false) {
  return el
 }
 
-const examples=document.createElement('section')
-examples.className='chat-examples'
-examples.setAttribute('aria-label','Примеры вопросов')
-const exampleTitle=document.createElement('strong')
-const moreExamples=document.createElement('button')
-moreExamples.type='button'
-moreExamples.textContent='Ещё ↻'
-moreExamples.setAttribute('aria-label','Другие примеры вопросов')
-const exampleButtons=[0,1].map(()=>{
- const button=document.createElement('button')
- button.type='button'
- button.className='example-question'
- button.onclick=()=>chooseHint(button.textContent)
- return button
-})
-examples.append(exampleTitle,moreExamples,...exampleButtons)
-$('#chat-form').before(examples)
-const starterQuestions=[
- 'Сколько стоит номер на двоих на три ночи?', 'Можно заехать раньше?',
- 'Как доехать из аэропорта?', 'Где оставить багаж после выезда?',
- 'Есть ли тариф для абитуриента?', 'Какой номер на троих?',
- 'Во сколько завтрак?', 'Что посмотреть в дождь?',
- 'Сколько стоит парковка?', 'Как отменить бронь?'
-]
-let examplePage=0
-function showExamples(page=0){
- const {topic,kind,parking,nights,step,count}=conversation
- const follow=topic==='room'&&kind
- const hintsByStep={
-   arrival:['Завтра на две ночи','С 5 по 8 июля','Заезд сегодня','С 12 по 15 августа'],
-   nights:['На две ночи','На неделю','На три ночи','На одну ночь'],
-   count:['Нас двое','Я один','Нас трое','Нас 20 человек'],
-   purpose:['Мы обычные туристы','Мы абитуриенты','Мы студенты другого вуза','Спортивная команда'],
-   done:count>3?['По двое','По одному','Повышенный комфорт','Изменить даты']:[parking?'А без парковки?':'А с парковкой?',nights===5?'А на две ночи?':'А на пять ночей?','А для абитуриента?','Изменить даты']
- }
- const questions=topic==='room'&&hintsByStep[step]||starterQuestions
- examplePage=page%questions.length
- exampleTitle.textContent=follow&&step==='done'?'Можно уточнить':'Попробуйте спросить'
- exampleButtons.forEach((b,i)=>b.textContent=questions[(examplePage+i)%questions.length])
- examples.hidden=!!field.value
-}
-moreExamples.onclick=()=>showExamples(examplePage+(exampleButtons[1].offsetHeight?2:1))
-field.addEventListener('input',()=>{examples.hidden=!!field.value})
-showExamples()
 const hints=document.createElement('div')
 hints.className='chat-hints'
 hints.id='chat-hints'
@@ -215,7 +263,6 @@ function hideHints(){
 }
 function chooseHint(text){
  field.value=text
- examples.hidden=true
  hideHints()
  field.focus({preventScroll:true})
  field.setSelectionRange(text.length,text.length)
@@ -309,11 +356,18 @@ function send(value){
    window.location.assign(actions[result.links[0]][1])
    return
  }
- if(question==='Сначала')messages.replaceChildren()
- else bubble(question,true)
+ if(result.choices===home&&result.text==='Чем помочь?'){
+   field.value=''
+   greet()
+   $('#chatclose').focus({preventScroll:true})
+   return
+ }
+ chat.classList.remove('intro')
+ welcome.querySelector('button')?.remove()
+ welcome.querySelector('small')?.remove()
+ bubble(question,true)
  messages.querySelectorAll('.stay-fields').forEach(el=>el.remove())
  const response=bubble(result.text)
- chat.classList.toggle('guiding',!!(result.fields||result.quote||conversation.topic==='help'||conversation.topic==='plans'||conversation.topic==='room'&&conversation.step==='purpose'))
  if(result.fields)addStayFields(response,result.fields)
  if(result.quote){
    response.classList.add('stay-bill')
@@ -350,8 +404,7 @@ function send(value){
    response.append(details)
  }
  field.value=''
- showExamples()
- prompts(result.choices)
+ prompts(result.choices,!!result.category)
  if(fromButton||result.fields||result.quote||conversation.topic==='help'){
    response.tabIndex=-1
    response.focus({preventScroll:true})
@@ -359,8 +412,7 @@ function send(value){
  messages.scrollTop=Math.min(messages.scrollHeight, response.getBoundingClientRect().top-messages.getBoundingClientRect().top+messages.scrollTop-6)
 }
 $('#chat-form').onsubmit=event=>{event.preventDefault();send(field.value)}
-if(welcome)welcome.textContent='Здравствуйте! Помогу выбрать номер, рассчитать стоимость и спланировать поездку.\n\nНе указывайте здесь паспортные данные, номера телефонов, банковских карт и сведения о бронировании.'
-prompts(home)
+greet()
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
   if (!chat.hidden) {
