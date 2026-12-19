@@ -128,6 +128,43 @@ function bubble(text,user=false) {
  return el
 }
 
+const examples=document.createElement('section')
+examples.className='chat-examples'
+examples.setAttribute('aria-label','Примеры вопросов')
+const exampleTitle=document.createElement('strong')
+const moreExamples=document.createElement('button')
+moreExamples.type='button'
+moreExamples.textContent='Ещё ↻'
+moreExamples.setAttribute('aria-label','Другие примеры вопросов')
+const exampleButtons=[0,1].map(()=>{
+ const button=document.createElement('button')
+ button.type='button'
+ button.className='example-question'
+ button.onclick=()=>chooseHint(button.textContent)
+ return button
+})
+examples.append(exampleTitle,moreExamples,...exampleButtons)
+$('#chat-form').before(examples)
+const starterQuestions=[
+ 'Сколько стоит номер на двоих на три ночи?', 'Можно заехать раньше?',
+ 'Как доехать из аэропорта?', 'Где оставить багаж после выезда?',
+ 'Есть ли тариф для абитуриента?', 'Какой номер на троих?',
+ 'Во сколько завтрак?', 'Что посмотреть в дождь?',
+ 'Сколько стоит парковка?', 'Как отменить бронь?'
+]
+let examplePage=0
+function showExamples(page=0){
+ const {topic,kind,parking,nights}=conversation
+ const follow=topic==='room'&&kind
+ const questions=follow?[parking?'А без парковки?':'А с парковкой?',nights===5?'А на две ночи?':'А на пять ночей?',...starterQuestions.slice(2)]:starterQuestions
+ examplePage=page%questions.length
+ exampleTitle.textContent=follow?'Можно уточнить':'Попробуйте спросить'
+ exampleButtons.forEach((b,i)=>b.textContent=questions[(examplePage+i)%questions.length])
+ examples.hidden=!!field.value
+}
+moreExamples.onclick=()=>showExamples(examplePage+(exampleButtons[1].offsetHeight?2:1))
+field.addEventListener('input',()=>{examples.hidden=!!field.value})
+showExamples()
 const hints=document.createElement('div')
 hints.className='chat-hints'
 hints.id='chat-hints'
@@ -149,6 +186,7 @@ function hideHints(){
 }
 function chooseHint(text){
  field.value=text
+ examples.hidden=true
  hideHints()
  field.focus({preventScroll:true})
  field.setSelectionRange(text.length,text.length)
@@ -251,12 +289,13 @@ function send(value){
    response.append(link)
  }
  field.value=''
+ showExamples()
  prompts(result.choices)
  if(fromButton)quick.querySelector('button')?.focus({preventScroll:true})
  messages.scrollTop=Math.min(messages.scrollHeight, response.getBoundingClientRect().top-messages.getBoundingClientRect().top+messages.scrollTop-6)
 }
 $('#chat-form').onsubmit=event=>{event.preventDefault();send(field.value)}
-if(welcome)welcome.textContent='Здравствуйте! Помогу выбрать номер, рассчитать стоимость и спланировать поездку. Например, напишите «Нас двое на три ночи».\n\nНе указывайте здесь паспортные данные, номера телефонов, банковских карт и сведения о бронировании.'
+if(welcome)welcome.textContent='Здравствуйте! Помогу выбрать номер, рассчитать стоимость и спланировать поездку.\n\nНе указывайте здесь паспортные данные, номера телефонов, банковских карт и сведения о бронировании.'
 prompts(home)
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;

@@ -254,3 +254,13 @@ main .masthead{background:#fff}
   100%{transform:translateX(300%) skewX(-19deg);opacity:0}
  }
 }
+
+.chat-examples:not([hidden]){display:grid;grid-template-columns:1fr auto;align-items:center;padding:2px 14px 8px;flex:none;background:#f6f7fa;border-top:1px solid var(--line)}
+.chat-examples strong{font-size:12px;color:var(--navy);font-weight:600}
+.chat-examples button{font:inherit;font-size:13px;border:0;background:none;color:var(--red);cursor:pointer;min-height:32px;padding:4px 6px}
+.chat-examples .example-question{grid-column:1/-1;text-align:left;background:white;border:1px solid #e1e4ec;border-radius:10px;color:var(--navy);line-height:1.35;padding:7px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.chat-examples .example-question::after{content:'↗';color:var(--red);font-size:15px}
+.chat-examples .example-question:hover{border-color:var(--navy)}
+.chat-examples .example-question+.example-question{margin-top:4px}
+@media(max-height:660px){.chat-examples .example-question:last-child{display:none}.chat .quick{max-height:18%}}
+@media(max-height:430px){.chat-examples:not([hidden]){padding:4px 8px}.chat-examples strong{display:none}.chat-examples .example-question{grid-row:1;grid-column:1}.chat-examples button:first-of-type{grid-column:2;grid-row:1}.chat .quick{max-height:54px}}

@@ -313,6 +313,15 @@ function exerciseGuestJourney() {
   const launcher = find('.chat-launch');
   launcher.click();
   check(document.activeElement === find('#chat-input'), 'Chat input did not receive focus');
+  const sample=find('.example-question');
+  const firstExample=sample.textContent;
+  check(sample.offsetHeight>0 && firstExample.includes('на двоих'), 'Question examples missing');
+  find('.chat-examples button').click();
+  check(sample.textContent!==firstExample,'Examples did not change');
+  sample.click();
+  check(find('#chat-input').value===sample.textContent && !find('#messages .user'), 'Example sent without editing');
+  find('#chat-input').value='';
+  find('#chat-input').dispatchEvent(new Event('input'));
   find('.quick button').click();
   check(find('#messages').lastElementChild.textContent.includes('одноместный'), 'Concierge did not answer about rooms');
   const hintInput = find('#chat-input');
@@ -339,6 +348,7 @@ function exerciseGuestJourney() {
   askGuest('Сначала');
   check(askGuest('Где оставить багаж?').textContent.includes('первом этаже'), 'Luggage answer missing');
   check(askGuest('Нас двое на три ночи').textContent.replace(/\s/g,'').includes('8250'), 'Quote missing');
+  check(find('.example-question').textContent.includes('парковкой'), 'No contextual example');
   const upgrade = askGuest('А повышенный комфорт?');
   check(upgrade.textContent.replace(/\s/g,'').includes('10200'), 'Lost night count');
   const start = upgrade.querySelector('input[type=date]');
