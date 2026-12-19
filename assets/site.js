@@ -1,4 +1,4 @@
-import {reply,home,suggest} from './concierge.mjs?v=guest-prices-1'
+import {reply,home,suggest} from './concierge.mjs?v=direct-go-1'
 import {priceText} from './rates.mjs?v=2'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
@@ -113,7 +113,9 @@ function prompts(choices) {
    const button=document.createElement('button')
    button.type='button'
    button.textContent=label
-   button.onclick=()=>send(label)
+   const ride=label==='Такси'||label==='Такси до гостиницы'||label===actions.taxiTo[0]?'taxiTo':label==='Такси от гостиницы'||label===actions.taxiFrom[0]?'taxiFrom':null
+   if(ride)button.textContent=actions[ride][0]
+   button.onclick=()=>ride?window.location.assign(actions[ride][1]):send(label)
    quick.append(button)
  }
  quick.scrollTop=0
@@ -195,6 +197,10 @@ function send(value){
  if(!question)return
  const fromButton=quick.contains(document.activeElement)
  const result=reply(question,conversation)
+ if(/^((?:вызвать|вызови|вызовите|закажи|закажите|заказать|открой|открыть|нужно|хочу) )?(?:такси|яндекс го|yandex go|taxi|машину)(?: (?:до|от|из|в|на|к) [а-я0-9 ,]+)?[.!]*$/i.test(question)&&['taxiTo','taxiFrom'].includes(result.links[0])){
+   window.location.assign(actions[result.links[0]][1])
+   return
+ }
  if(question==='Сначала')messages.replaceChildren()
  else bubble(question,true)
  const response=bubble(result.text)

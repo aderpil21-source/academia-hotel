@@ -331,7 +331,7 @@ function exerciseGuestJourney() {
   const unknown=askGuest('Сколько стоит аренда велосипеда?');
   check(unknown.textContent.includes('Этот вопрос лучше уточнить') && !unknown.textContent.includes('Завтрак'),'Unrelated answer');
   check(unknown.querySelector('a[href="tel:+74012972377"]')?.textContent.includes('972-377'),'Missing direct reception number');
-  for(const [question,point,other] of [['Такси до гостиницы','end','start'],['Такси от гостиницы','start','end']]){
+  for(const [question,point,other] of [['Как вызвать такси до гостиницы?','end','start'],['Как вызвать такси от гостиницы?','start','end']]){
     const taxiLink=askGuest(question).querySelector('a[href*="appmetrica.yandex.com"]');
     const target=new URL(taxiLink.href);
     check(target.searchParams.get(point+'-lat')==='54.7327003'&&target.searchParams.get(point+'-lon')==='20.5538006'&&!target.searchParams.has(other+'-lat'),'Taxi endpoints reversed');
