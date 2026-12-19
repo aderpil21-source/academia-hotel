@@ -101,3 +101,13 @@ test('reception and taxi directions',()=>{
  assert.equal(reply('а до гостиницы?',s).links[0],'taxiTo')
  assert.ok(!reply('Отменить такси',s).links.includes('taxiTo'))
 })
+
+test('unrelated words do not trigger dining or prices',()=>{
+ for(const q of ['Сколько стоит аренда велосипеда?', 'Где площадь Победы?', 'Сколько стоит массаж?', 'Где купить цветы?']){
+   const response=reply(q,{})
+   assert.equal(response.links[0],'call',q)
+   assert.match(response.text,/администратор/,q)
+   assert.doesNotMatch(response.text,/Завтрак|₽/,q)
+ }
+ for(const q of ['Еда','Где пообедать?', 'Завтрак','Когда ужин?'])assert.match(reply(q,{}).text,/08:00/,q)
+})

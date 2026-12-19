@@ -1,4 +1,4 @@
-import {reply,home,suggest} from './concierge.mjs?v=go-1'
+import {reply,home,suggest} from './concierge.mjs?v=go-2'
 import {priceText} from './rates.mjs?v=1'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 

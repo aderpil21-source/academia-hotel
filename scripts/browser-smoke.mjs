@@ -328,7 +328,8 @@ function exerciseGuestJourney() {
     find('#chat-form').requestSubmit();
     return find('#messages').lastElementChild;
   };
-  const unknown=askGuest('Где купить цветы?');
+  const unknown=askGuest('Сколько стоит аренда велосипеда?');
+  check(unknown.textContent.includes('Этот вопрос лучше уточнить') && !unknown.textContent.includes('Завтрак'),'Unrelated answer');
   check(unknown.querySelector('a[href="tel:+74012972377"]')?.textContent.includes('972-377'),'Missing direct reception number');
   for(const [question,point,other] of [['Такси до гостиницы','end','start'],['Такси от гостиницы','start','end']]){
     const taxiLink=askGuest(question).querySelector('a[href*="appmetrica.yandex.com"]');
