@@ -1,5 +1,5 @@
-import {reply,home,suggest} from './concierge.mjs?v=guide-1'
-import {departure,units} from './rates.mjs?v=guide-1'
+import {reply,home,suggest} from './concierge.mjs?v=guide-2'
+import {departure,units} from './rates.mjs?v=guide-2'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];const menu=$('#menu');menu.onclick=()=>{const v=$('#nav').classList.toggle('open');menu.setAttribute('aria-expanded',v)};$$('#nav a').forEach(a=>a.onclick=()=>{$('#nav').classList.remove('open');menu.setAttribute('aria-expanded','false')});const d=$('#request'),a=$('#arrive'),b=$('#depart'),g=$('#guests');
@@ -124,6 +124,21 @@ function prompts(choices) {
    if(ride)button.textContent=actions[ride][0]
    button.onclick=()=>ride?window.location.assign(actions[ride][1]):send(label)
    quick.append(button)
+ }
+ quick.classList.remove('has-options','expanded')
+ if(chat.classList.contains('guiding')&&quick.children.length>2){
+   quick.classList.add('has-options')
+   const toggle=document.createElement('button')
+   toggle.type='button'
+   toggle.textContent='Другие варианты'
+   toggle.setAttribute('aria-expanded','false')
+   toggle.onclick=()=>{
+     const open=quick.classList.toggle('expanded')
+     toggle.textContent=open?'Свернуть':'Другие варианты'
+     toggle.setAttribute('aria-expanded',String(open))
+     quick.scrollTop=0
+   }
+   quick.insertBefore(toggle,quick.children[1])
  }
  quick.scrollTop=0
 }
@@ -298,7 +313,7 @@ function send(value){
  else bubble(question,true)
  messages.querySelectorAll('.stay-fields').forEach(el=>el.remove())
  const response=bubble(result.text)
- chat.classList.toggle('guiding',!!(result.fields||result.quote||conversation.topic==='help'||conversation.step==='purpose'))
+ chat.classList.toggle('guiding',!!(result.fields||result.quote||conversation.topic==='help'||conversation.topic==='plans'||conversation.topic==='room'&&conversation.step==='purpose'))
  if(result.fields)addStayFields(response,result.fields)
  if(result.quote){
    response.classList.add('stay-bill')

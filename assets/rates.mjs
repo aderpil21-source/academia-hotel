@@ -10,7 +10,7 @@ export const rates = {
 }
 
 export const names={standard:'Стандартный',base:'Основной',sport20:'Спортивный-20',sport30:'Спортивный-30',delegation:'Делегация',academic:'Сотрудник РАНХиГС, абитуриент РАНХиГС, студент другого вуза',federal:'Командировочный-федеральный'}
-export const menus=['Стандартный тариф','Основной тариф','Спортивный-20','Спортивный-30','Делегация','Сотрудники, абитуриенты, студенты','Федеральный тариф','Агентство']
+export const menus=['Стандартный тариф','Основной тариф','Спортивный-20','Спортивный-30','Делегация','Студент другого вуза','Абитуриент РАНХиГС','Сотрудник РАНХиГС','Федеральный тариф','Агентство']
 const sport='Для команд от 15 человек по обращению органа власти или спортивной федерации. Выбор между двумя спортивными тарифами подтвердит гостиница.'
 export const rules={
  standard:'',base:'Для каналов бронирования. Условия размещения уточните у гостиницы.',
@@ -50,7 +50,7 @@ export function identify(q,state){
    const code=q.match(/(?:спортивный|спортивному|спортивного|спорт|тариф) ?(20|30)(?!\d| (?:чел|гост|спортсмен|участник))/)
    return code?'sport'+code[1]:/^(20|30)$/.test(q)?'sport'+q:'sport'
  }
- if(/делегац/.test(q))return 'delegation'
+ if(/делегац|делегат/.test(q))return 'delegation'
  if(/федерал|фоив/.test(q))return 'federal'
  if(/абитур|студен[тч]|поступать|на поступление|под(?:а[втю]|аю|ал|ать).*документ.*(?:ранх|академ)|работаю.*(?:ранх|академ|филиал)|учебный тариф|сотрудник.*(?:ранх|академ|филиал)|ранх.*сотрудник/.test(q))return 'academic'
  if(/основн(?:ой|ому|ого|ым)|канал.*бронир|через (?:агрегатор|островок|яндекс путешеств)/.test(q))return 'base'
@@ -105,7 +105,9 @@ function invoice(s,plan,rooms){
    if(s.late)extras.push(['Поздний выезд',fee])
  }
  for(const [label,price] of extras){total+=price;detail.push(label+' · '+money(price))}
- const formula=runs.map(({rate,n})=>money(rate)+' × '+n).concat(extras.map(([,p])=>money(p))).join(' + ')
+ const byRate=new Map()
+ for(const {rate,n} of runs)byRate.set(rate,(byRate.get(rate)||0)+n)
+ const formula=Array.from(byRate,([rate,n])=>rooms.length===1&&rooms[0][0]>1?money(rate/rooms[0][0])+' × '+rooms[0][0]+' × '+n:money(rate)+' × '+n).concat(extras.map(([,p])=>money(p))).join(' + ')
  return {total,formula,detail:detail.join('\n'),changed}
 }
 export function receipt(s){
@@ -116,8 +118,8 @@ export function receipt(s){
    (s.count>3?'Гостей — '+s.count+' · ':'')+rooms.map(([n,k])=>roomNames[k]+(s.count>3?' × '+n:'')).join(' + ')+(s.extra?' с доп. местом':'')]
  const details=[]
  function add(label,bill){
-   const formula=bill.formula.length<70?bill.formula+' = ':''
-   lines.push(label+' · '+formula+money(bill.total))
+   const formula=bill.formula+' = '
+   lines.push(label+(s.count>3||formula.length>26?'\n':' · ')+formula+money(bill.total))
    details.push(label+'\n'+bill.detail)
  }
  add('Стандартный',standard)

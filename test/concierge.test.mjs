@@ -205,3 +205,11 @@ test('a different group starts without previous dates or discounts',()=>{
  assert.equal(s.count,undefined)
  assert.match(reply('Нас 25',s).text,/Кто едет/)
 })
+
+test('group formula shows the unit price, rooms and nights',()=>{
+ const bill=reply('20 студентов с 5 по 8 июля',{}).text.replace(/\s/g,'')
+ assert.match(bill,/5700₽×10×3=171000₽/)
+ assert.match(bill,/2900₽×10×3=87000₽/)
+ assert.match(bill,/84000₽/)
+ assert.match(reply('20 делегатов с 4 по 6 мая',{}).text,/Делегация/)
+})

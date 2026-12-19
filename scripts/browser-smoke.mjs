@@ -367,6 +367,10 @@ function exerciseGuestJourney() {
   const checkLink = upgrade.querySelector('a[href*="bookonline24.ru"]');
   const params = new URL(checkLink.href).searchParams;
   check(params.get('adultsCount') === '2' && params.get('toDate') === '03.01.2100', 'Chat handoff lost guests or dates');
+  const showOptions=find('.quick.has-options button[aria-expanded]');
+  check(showOptions&&showOptions.offsetHeight>0,'Missing more actions');
+  showOptions.click();
+  check(showOptions.getAttribute('aria-expanded')==='true','Actions did not expand');
   find('.chat-help').click();
   check(find('#messages').lastElementChild.querySelector('a[href="tel:+74012972377"]'),'Help number missing');
   check(find('#chat').scrollWidth <= find('#chat').clientWidth, 'Chat overflows');

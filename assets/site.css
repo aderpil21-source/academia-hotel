@@ -279,8 +279,16 @@ main .masthead{background:#fff}
 .stay-bill details{font-size:14px}
 .stay-bill summary{cursor:pointer;padding:10px 0 0;color:var(--navy)}
 .chat.guiding .example-question:last-child{display:none}
-.chat.guiding .quick{flex-wrap:nowrap;overflow-x:auto;max-height:68px}
-.chat.guiding .quick button{white-space:nowrap;flex:none}
+.chat.guiding .quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;max-height:100px;padding:5px 10px}
+.chat.guiding .quick.has-options:not(.expanded) button:nth-child(n+3){display:none}
+.chat.guiding .quick.expanded{max-height:min(28dvh,174px)}
+.chat.guiding .quick.has-options button:nth-child(2){color:var(--red);font-weight:600}
+.chat.guiding .quick:has(button:only-child){grid-template-columns:1fr}
+.chat.guiding .quick:empty{display:none}
+.chat .stay-bill>div:not(.stay-total):has(+.stay-total){font-size:14px}
+.chat .stay-bill .stay-total{white-space:pre-line;line-height:1.35}
+.chat .stay-bill>div:nth-child(2){border-bottom:1px solid var(--line);padding-bottom:6px}
+.chat.guiding .quick button{white-space:normal;overflow-wrap:anywhere;line-height:1.2;padding:6px 8px}
 .chat.guiding .chat-examples:not([hidden]){padding:4px 10px}
 .chat.guiding .chat-examples strong{display:none}
 .chat.guiding .example-question{grid-column:1;grid-row:1}
