@@ -315,6 +315,14 @@ function exerciseGuestJourney() {
   check(document.activeElement === find('#chat-input'), 'Chat input did not receive focus');
   find('.quick button').click();
   check(find('#messages').lastElementChild.textContent.includes('одноместный'), 'Concierge did not answer about rooms');
+  const hintInput = find('#chat-input');
+  const previousAnswer = find('#messages').lastElementChild;
+  hintInput.value = 'абитур';
+  hintInput.dispatchEvent(new Event('input'));
+  check(find('#chat-hints [role=option]'), 'No live suggestions');
+  for(const key of ['ArrowDown','Enter']) hintInput.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+  check(hintInput.value.includes('абитуриента') && previousAnswer === find('#messages').lastElementChild, 'Hint selection failed');
+  hintInput.value = '';
   const askGuest = text => {
     find('#chat-input').value = text;
     find('#chat-form').requestSubmit();
@@ -327,6 +335,7 @@ function exerciseGuestJourney() {
   const start = upgrade.querySelector('input[type=date]');
   start.value = '2099-12-31';
   start.dispatchEvent(new Event('change'));
+  check(upgrade.textContent.replace(/\s/g,'').includes('21300'), 'Seasonal price did not update');
   const checkLink = upgrade.querySelector('a[href*="bookonline24.ru"]');
   const params = new URL(checkLink.href).searchParams;
   check(params.get('adultsCount') === '2' && params.get('toDate') === '03.01.2100', 'Chat handoff lost guests or dates');

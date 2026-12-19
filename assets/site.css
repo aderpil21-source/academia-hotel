@@ -230,3 +230,9 @@ main .masthead{background:#fff}
  .chat .quick {max-height:24%}
  .chat form {padding:8px}
 }
+
+#chat-form{position:relative}
+.chat-hints{position:absolute;bottom:100%;left:8px;right:8px;background:white;border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px #171f2926;max-height:min(28dvh,175px);overflow:auto;z-index:2;overscroll-behavior:contain}
+.chat-hints [role=option]{color:var(--navy);font-size:14px;line-height:1.35;padding:12px 14px;min-height:44px;cursor:pointer;overflow-wrap:anywhere}
+.chat-hints [role=option]+[role=option]{border-top:1px solid var(--line)}
+.chat-hints [role=option]:hover,.chat-hints [aria-selected=true]{background:var(--paper);box-shadow:inset 3px 0 var(--red)}

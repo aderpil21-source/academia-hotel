@@ -53,10 +53,36 @@ test('date ranges, week and distinct requests',()=>{
  const result=reply('на двоих с 28 декабря 2099 по 3 января 2100',state)
  assert.equal(state.arrival,'2099-12-28')
  assert.equal(state.nights,6)
- assert.match(result.text.replace(/\s/g,''),/16500/)
+ assert.match(result.text.replace(/\s/g,''),/34200/)
  assert.match(reply('с 31 по 32 мая',state).text,/Проверьте/)
  assert.match(reply('на двоих на неделю').text.replace(/\s/g,''),/19250/)
  assert.match(reply('2 номера').text,/нескольких/)
  assert.match(reply('парковка и вай фай').text,/Wi-Fi/)
  assert.match(reply('с 20 по 23 декабря').text,/3 ночи/)
+})
+
+import {calculate,season,rates} from '../assets/rates.mjs'
+import {suggest} from '../assets/concierge.mjs'
+test('rate sheet, borders and extra services',()=>{
+ assert.equal(Object.values(rates).flatMap(r=>Object.values(r).flat()).length,99)
+ for(const [date,id] of Object.entries({'01-10':2,'01-11':0,'02-28':0,'03-01':1,'04-30':1,'05-01':2,'10-15':2,'10-16':1,'11-15':1,'11-16':0,'12-23':0,'12-24':2}))assert.equal(season('2026-'+date),id)
+ assert.equal(calculate({arrival:'2026-12-25',nights:3}).total,17100)
+ assert.equal(calculate({arrival:'2026-12-23',nights:3}).total,14150)
+ assert.equal(calculate({arrival:'2026-12-25',nights:3,parking:true,early:true,late:true,extra:'fold'}).total,31200)
+ assert.equal(calculate({plan:'base',extra:'fold'}),null)
+ assert.equal(calculate({plan:'federal',kind:'single',nights:2}).total,5000)
+})
+test('selected tariff and local hints',()=>{
+ const s={}
+ reply('Нас двое с 25 декабря по 28 декабря',s)
+ assert.equal(s.nights,3)
+ assert.match(reply('А для абитуриента?',s).text.replace(/\s/g,''),/8700/)
+ assert.match(reply('А с парковкой?',s).text.replace(/\s/g,''),/9600/)
+ assert.match(reply('Без парковки',s).text.replace(/\s/g,''),/8700/)
+ const saved={...s}
+ assert.match(suggest('парко',s).join(' '),/парков/i)
+ assert.match(suggest('абитур',s).join(' '),/абитуриента/)
+ assert.match(suggest('завтракк',s).join(' '),/завтрак/)
+ assert.deepEqual(suggest('123456',s),[])
+ assert.deepEqual(s,saved)
 })

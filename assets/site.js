@@ -1,4 +1,5 @@
-import {reply,home} from './concierge.mjs?v=2'
+import {reply,home,suggest} from './concierge.mjs?v=3'
+import {priceText} from './rates.mjs?v=1'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];const menu=$('#menu');menu.onclick=()=>{const v=$('#nav').classList.toggle('open');menu.setAttribute('aria-expanded',v)};$$('#nav a').forEach(a=>a.onclick=()=>{$('#nav').classList.remove('open');menu.setAttribute('aria-expanded','false')});const d=$('#request'),a=$('#arrive'),b=$('#depart'),g=$('#guests');
@@ -114,7 +115,72 @@ function bubble(text,user=false) {
  messages.append(el)
  return el
 }
+
+const hints=document.createElement('div')
+hints.className='chat-hints'
+hints.id='chat-hints'
+hints.hidden=true
+hints.setAttribute('role','listbox')
+hints.setAttribute('aria-label','Подсказки к вопросу')
+$('#chat-form').prepend(hints)
+field.setAttribute('role','combobox')
+field.setAttribute('aria-autocomplete','list')
+field.setAttribute('aria-controls',hints.id)
+field.setAttribute('aria-expanded','false')
+let activeHint=-1
+function hideHints(){
+ activeHint=-1
+ hints.hidden=true
+ hints.replaceChildren()
+ field.setAttribute('aria-expanded','false')
+ field.removeAttribute('aria-activedescendant')
+}
+function chooseHint(text){
+ field.value=text
+ hideHints()
+ field.focus({preventScroll:true})
+ field.setSelectionRange(text.length,text.length)
+}
+function updateHints(){
+ hideHints()
+ const labels=suggest(field.value,conversation)
+ if(!labels.length)return
+ labels.forEach((text,index)=>{
+   const item=document.createElement('div')
+   item.id='chat-choice-'+index
+   item.setAttribute('role','option')
+   item.setAttribute('aria-selected','false')
+   item.textContent=text
+   item.onpointerdown=e=>e.preventDefault()
+   item.onclick=()=>chooseHint(text)
+   hints.append(item)
+ })
+ hints.hidden=false
+ field.setAttribute('aria-expanded','true')
+}
+field.addEventListener('input',e=>{if(!e.isComposing)updateHints()})
+field.addEventListener('compositionend',updateHints)
+field.addEventListener('blur',hideHints)
+field.addEventListener('keydown',e=>{
+ if(hints.hidden||e.isComposing)return
+ if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hideHints();return}
+ if(e.key==='Enter'&&activeHint>=0){
+   e.preventDefault()
+   chooseHint(hints.children[activeHint].textContent)
+   return
+ }
+ if(!['ArrowDown','ArrowUp'].includes(e.key))return
+ e.preventDefault()
+ const size=hints.children.length
+ activeHint=activeHint<0?(e.key==='ArrowDown'?0:size-1):(activeHint+(e.key==='ArrowDown'?1:-1)+size)%size
+ Array.from(hints.children).forEach((el,i)=>el.setAttribute('aria-selected',String(i===activeHint)))
+ const option=hints.children[activeHint]
+ field.setAttribute('aria-activedescendant',option.id)
+ option.scrollIntoView({block:'nearest'})
+})
+
 function send(value){
+ hideHints()
  const question=value.trim()
  if(!question)return
  const fromButton=quick.contains(document.activeElement)
@@ -127,32 +193,42 @@ function send(value){
    const link=document.createElement('a')
    link.textContent=label
    link.href=href
-   if(id==='book'){
+   if(id==='book'||(result.quote&&id==='call'&&!result.links.includes('book'))){
+     const snapshot={...conversation}
+     const priceNode=response.firstChild
      const count=conversation.count|| (conversation.kind==='single'?1:0)
      const nights=conversation.nights
      const date=document.createElement('input')
      date.type='date'
      date.min=hotelDate()
-     date.value=conversation.arrival || (a?.value && a.validity.valid?a.value:'')
+     date.value=conversation.arrival || ''
      const label=document.createElement('label')
      label.textContent='Дата заезда'
      label.append(date)
      response.append(label)
      const update=()=>{
+       if(id!=='book')return
        const url=new URL(BOOKING_URL)
        if(count)url.searchParams.set('adultsCount',count)
        if(date.value && date.validity.valid){
          const end=new Date(date.value+'T00:00:00Z')
          end.setUTCDate(end.getUTCDate()+(nights||1))
-         const until=!nights&&a?.value===date.value&&b?.value>date.value&&b.validity.valid?b.value:end.toISOString().slice(0,10)
+         const until=end.toISOString().slice(0,10)
          url.searchParams.set('fromDate',date.value.split('-').reverse().join('.'))
          url.searchParams.set('toDate',until.split('-').reverse().join('.'))
          link.textContent='Проверить до '+url.searchParams.get('toDate')
        }else link.textContent='Выбрать даты'
        link.href=url.href
      }
-     date.onchange=()=>{conversation.arrival=date.validity.valid?date.value:'';update()}
-     link.addEventListener('click',e=>{date.min=hotelDate();if(!date.reportValidity()){e.preventDefault();return}update()})
+     date.onchange=()=>{
+       if(!date.validity.valid)return
+       snapshot.arrival=date.value
+       delete snapshot.seasonId
+       if(result.quote)priceNode.textContent=priceText(snapshot)
+       if(response===messages.lastElementChild){conversation.arrival=date.value;delete conversation.seasonId}
+       update()
+     }
+     if(id==='book')link.addEventListener('click',e=>{date.min=hotelDate();if(!date.reportValidity()){e.preventDefault();return}update()})
      update()
    }
    if(href.startsWith('https://yandex.ru/')){link.target='_blank';link.rel='noopener noreferrer'}
