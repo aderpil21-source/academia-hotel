@@ -10,7 +10,7 @@ export const rates = {
 }
 
 export const names={standard:'Стандартный',base:'Основной',sport20:'Спортивный-20',sport30:'Спортивный-30',delegation:'Делегация',academic:'Сотрудник РАНХиГС, абитуриент РАНХиГС, студент другого вуза',federal:'Командировочный-федеральный'}
-export const menus=['Стандартный тариф','Основной тариф','Спортивный-20','Спортивный-30','Делегация','Студент другого вуза','Абитуриент РАНХиГС','Сотрудник РАНХиГС','Федеральный тариф','Агентство']
+export const menus=['Тариф для абитуриентов','Студент другого вуза','Сотрудник РАНХиГС','Делегация','Спортивный-20','Спортивный-30','Федеральный тариф','Стандартный тариф','Основной тариф','Агентство']
 const sport='Для команд от 15 человек по обращению органа власти или спортивной федерации. Выбор между двумя спортивными тарифами подтвердит гостиница.'
 export const rules={
  standard:'',base:'Для каналов бронирования. Условия размещения уточните у гостиницы.',
@@ -67,7 +67,7 @@ export function departure(s){
 const dm=d=>d.slice(5).split('-').reverse().join('.')
 const roomNames={single:'Одноместный',double:'Двухместный',comfort:'Комфорт'}
 function allocation(s){
- if(s.count<4)return [[1,s.kind]]
+ if(s.count<4&&!s.split)return [[1,s.kind]]
  const pairs=s.kind==='single'?0:Math.floor(s.count/2)
  return [[pairs,s.kind],[s.count-2*pairs,'single']].filter(([n])=>n)
 }
@@ -115,7 +115,7 @@ export function receipt(s){
  const standard=invoice(s,'standard',rooms)
  const variants=s.plan==='sport'?['sport20','sport30']:[s.plan||'standard']
  const lines=[dm(s.arrival)+' – '+dm(departure(s))+' · '+s.nights+' '+units(s.nights),
-   (s.count>3?'Гостей — '+s.count+' · ':'')+rooms.map(([n,k])=>roomNames[k]+(s.count>3?' × '+n:'')).join(' + ')+(s.extra?' с доп. местом':'')]
+   (s.count>3||s.split?'Гостей — '+s.count+' · ':'')+rooms.map(([n,k])=>roomNames[k]+(s.count>3||s.split?' × '+n:'')).join(' + ')+(s.extra?' с доп. местом':'')]
  const details=[]
  function add(label,bill){
    const formula=bill.formula+' = '

@@ -1,5 +1,5 @@
-import {reply,home,suggest} from './concierge.mjs?v=guide-3'
-import {departure,units} from './rates.mjs?v=guide-3'
+import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=calendar-1'
+import {departure,units} from './rates.mjs?v=calendar-1'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];const menu=$('#menu');menu.onclick=()=>{const v=$('#nav').classList.toggle('open');menu.setAttribute('aria-expanded',v)};$$('#nav a').forEach(a=>a.onclick=()=>{$('#nav').classList.remove('open');menu.setAttribute('aria-expanded','false')});const d=$('#request'),a=$('#arrive'),b=$('#depart'),g=$('#guests');
@@ -15,13 +15,33 @@ document.addEventListener('click', event => {
   if (event.target instanceof Node && !nav.contains(event.target) && !menu.contains(event.target)) closeMenu();
 });
 const BOOKING_URL = 'https://gostinicza-akademicheskaya.bookonline24.ru/';
-function showTerms(url) {
+function showTerms(url,requested='') {
+  const from=new URL(url,location.href).searchParams.get('fromDate')
+  const arrival=from?.split('.').reverse().join('-')
+  const notice=arrivalNotice(arrival,requested)
   const panel=document.createElement('dialog')
   panel.setAttribute('aria-labelledby','standard-title')
   panel.setAttribute('aria-describedby','standard-policy')
   panel.innerHTML='<h2 id="standard-title">Тариф «Стандартный»</h2><p id="standard-policy">При незаезде оплата за первые сутки не возвращается.</p><a class="btn">Продолжить бронирование</a><button type="button" class="btn outline">Вернуться</button><p>Если форма не открывается, позвоните администратору <a href="tel:+74012972377">+7 (4012) 972-377</a></p>'
-  panel.querySelector('a').href=url
-  panel.querySelector('a').onclick=()=>panel.close()
+  const onward=panel.querySelector('a.btn')
+  onward.href=url
+  onward.onclick=()=>panel.close()
+  if(notice){
+    const text=document.createElement('p')
+    text.id='arrival-note'
+    text.className='arrival-note'
+    text.textContent=notice
+    panel.querySelector('h2').after(text)
+    panel.setAttribute('aria-describedby','arrival-note standard-policy')
+    const phone=panel.querySelector('p:last-child a')
+    phone.className='btn outline'
+    phone.textContent='Администратор · +7 (4012) 972-377'
+    panel.querySelector('p:last-child').replaceWith(phone)
+    if(arrival&&arrival<hotelDate()){
+      onward.remove()
+      panel.querySelector('button').before(phone)
+    }else onward.after(phone)
+  }
   panel.querySelector('button').onclick=()=>panel.close()
   panel.addEventListener('close',()=>panel.remove(),{once:true})
   document.body.append(panel)
@@ -31,7 +51,7 @@ document.addEventListener('click',event=>{
   const link=event.target.closest('a[href]')
   if(event.defaultPrevented||!link||link.closest('dialog')||!link.href.startsWith(BOOKING_URL)||event.metaKey||event.ctrlKey||event.shiftKey)return
   event.preventDefault()
-  showTerms(link.href)
+  showTerms(link.href,link.dataset.arrivalTime)
 })
 const book = $('#book');
 if (book && a && b && g) {
@@ -72,6 +92,7 @@ function toggleChat(open) {
   chatLaunchers.forEach(button => button.setAttribute('aria-expanded', String(open)));
   if (open) {
     if(chat.classList.contains('intro'))greet()
+    else refreshToday()
     const control=matchMedia('(pointer:coarse), (max-width:640px)').matches?$('#chatclose'):$('#chat-input')
     control.focus({preventScroll:true})
   }
@@ -181,7 +202,8 @@ function pageFor(labels,example=false){
      button.setAttribute('aria-label','Вставить пример. '+label)
      button.onclick=()=>chooseHint(label)
    }else if(ride){
-     button.textContent=actions[ride][0]
+     button.textContent=label==='Такси до гостиницы'?'Такси до гостиницы':actions[ride][0]
+     button.setAttribute('aria-label',ride==='taxiTo'?'Такси до гостиницы · Яндекс Go':'Такси от гостиницы · Яндекс Go')
      button.onclick=()=>window.location.assign(actions[ride][1])
    }else button.onclick=()=>send(label)
    page.append(button)
@@ -194,13 +216,13 @@ function prompts(choices,category=false){
  reset.hidden=chat.classList.contains('intro')
  const {topic,step,count,parking}=conversation
  const labels=[...new Set(choices)].filter(label=>label!=='Сначала')
- if(!labels.length)labels.push('Сначала')
+ if(!labels.length&&choices.length)labels.push('Сначала')
  for(let i=0;i<labels.length;i+=2)pageFor(labels.slice(i,i+2))
  if(!category&&topic==='room'){
    const hints={
-     arrival:'Заезд завтра на две ночи',
+     arrival:conversation.nights?'Заезд завтра':'Заезд завтра на две ночи',
      nights:'На три ночи',
-     count:'Нас 20 человек',
+     count:conversation.guided?'Нас '+(conversation.candidate?.startsWith('sport')?'18':conversation.candidate==='delegation'?'12':'2')+(conversation.candidate==='delegation'||conversation.candidate?.startsWith('sport')?' человек':' гостя'):'Нас 20 человек',
      done:count>3?'А если по одному?':parking?'А без парковки?':'А с парковкой?'
    }
    if(hints[step])pageFor([hints[step]],true)
@@ -216,24 +238,122 @@ function prompts(choices,category=false){
  quick.scrollTo({left:0,behavior:'instant'})
  pageState(0)
 }
+// Civil dates are ISO strings. UTC is used only for calendar arithmetic.
+const monthTitle=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'})
+const dayTitle=new Intl.DateTimeFormat('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
+const dayString=d=>d.toISOString().slice(0,10)
+const monthStart=(d,offset=0)=>new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+offset,1))
+function calendarButton(text,action){
+ const button=document.createElement('button')
+ button.type='button'
+ button.className='open-calendar'
+ button.textContent=text
+ button.setAttribute('aria-haspopup','dialog')
+ button.onclick=action
+ return button
+}
+function pickArrival(value,select){
+ const calendar=document.createElement('dialog')
+ calendar.className='arrival-calendar'
+ calendar.setAttribute('aria-labelledby','calendar-title')
+ calendar.innerHTML='<header><strong id="calendar-title">Дата заезда</strong><button type="button" aria-label="Закрыть календарь">×</button></header><div class="month-nav"><button type="button" aria-label="Предыдущий месяц">‹</button><strong aria-live="polite"></strong><button type="button" aria-label="Следующий месяц">›</button></div><div class="days"></div><footer><button type="button">Сегодня</button><button type="button">Завтра</button></footer>'
+ chat.append(calendar)
+ const [close,previous,next,today,tomorrow]=calendar.querySelectorAll('button')
+ const days=calendar.querySelector('.days')
+ const initial=hotelDate()
+ const active=value&&value>=initial?value:initial
+ let current=new Date(active+'T00:00:00Z')
+ const choose=date=>{
+   if(date<hotelDate()){current=new Date(hotelDate()+'T00:00:00Z');render();return}
+   calendar.close()
+   select(date)
+ }
+ function render(){
+   const start=monthStart(current)
+   const end=monthStart(current,1)
+   const now=hotelDate()
+   const title=monthTitle.format(start)
+   calendar.querySelector('.month-nav strong').textContent=title[0].toUpperCase()+title.slice(1)
+   previous.disabled=dayString(start).slice(0,7)<=now.slice(0,7)
+   next.disabled=start.getUTCFullYear()>=2099&&start.getUTCMonth()===11
+   days.replaceChildren()
+   for(const name of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']){
+     const label=document.createElement('span')
+     label.textContent=name
+     days.append(label)
+   }
+   for(let i=0;i<(start.getUTCDay()+6)%7;i++)days.append(document.createElement('span'))
+   for(const d=new Date(start);d<end;d.setUTCDate(d.getUTCDate()+1)){
+     const iso=dayString(d)
+     const day=document.createElement('button')
+     day.type='button'
+     day.textContent=d.getUTCDate()
+     day.dataset.date=iso
+     day.disabled=iso<now
+     day.setAttribute('aria-label',dayTitle.format(d))
+     if(iso===now)day.setAttribute('aria-current','date')
+     if(iso===value)day.setAttribute('aria-pressed','true')
+     day.onclick=()=>choose(iso)
+     days.append(day)
+   }
+ }
+ close.onclick=()=>calendar.close()
+ previous.onclick=()=>{current=monthStart(current,-1);render()}
+ next.onclick=()=>{current=monthStart(current,1);render()}
+ today.onclick=()=>choose(hotelDate())
+ tomorrow.onclick=()=>choose(nextDate(hotelDate()))
+ calendar.onclose=()=>calendar.remove()
+ calendar.addEventListener('keydown',e=>{
+   const offset={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key]
+   if(!offset||!e.target.dataset.date)return
+   e.preventDefault()
+   const date=new Date(e.target.dataset.date+'T00:00:00Z')
+   date.setUTCDate(date.getUTCDate()+offset)
+   if(dayString(date)<hotelDate()||date.getUTCFullYear()>2099)return
+   if(date.getUTCMonth()!==current.getUTCMonth()){current=date;render()}
+   days.querySelector('[data-date="'+dayString(date)+'"]')?.focus()
+ })
+ render()
+ calendar.showModal()
+ days.querySelector('[data-date="'+active+'"]')?.focus({preventScroll:true})
+}
+function welcomeDate(){
+ const {date,day,greeting}=greetingAt()
+ const example=welcome.querySelector('.example-question')
+ const line=welcome.querySelector('.greeting')
+ if(!line)return
+ line.textContent=greeting+'! Когда вас ждать в Калининграде?'
+ welcome.querySelector('.open-calendar').textContent='Сегодня, '+day+' · Выбрать дату'
+ example.textContent='Номер на двоих с '+day+' на три ночи'
+ example.setAttribute('aria-label','Вставить пример. '+example.textContent)
+ welcome.dataset.date=date
+}
 function greet(){
- const hour=Number(new Intl.DateTimeFormat('ru',{hour:'numeric',hourCycle:'h23',timeZone:'Europe/Kaliningrad'}).formatToParts(new Date()).find(p=>p.type==='hour').value)
- const greeting=hour<5?'Доброй ночи':hour<12?'Доброе утро':hour<18?'Добрый день':'Добрый вечер'
  chat.classList.add('intro')
- welcome.textContent=greeting+'! Когда вас ждать в Калининграде?'
+ const line=document.createElement('div')
+ line.className='greeting'
+ const open=calendarButton('Выбрать дату',()=>pickArrival('',date=>{
+   conversation.guided=true
+   send('С '+date.split('-').reverse().join('.'))
+ }))
  const example=document.createElement('button')
  example.className='example-question'
  example.type='button'
- example.textContent='Номер на двоих с 5 июля на три ночи'
- example.setAttribute('aria-label','Вставить пример. '+example.textContent)
  example.onclick=()=>chooseHint(example.textContent)
  const note=document.createElement('small')
  note.textContent='Не указывайте личные данные и номер брони.'
- welcome.append(example,note)
+ welcome.replaceChildren(line,open,example,note)
+ welcomeDate()
  messages.replaceChildren(welcome)
  messages.scrollTop=0
  prompts(home)
 }
+function refreshToday(){
+ if(!chat.hidden&&chat.classList.contains('intro'))welcomeDate()
+ for(const input of messages.querySelectorAll('input[type=date]'))input.min=hotelDate()
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshToday()})
+setInterval(()=>{if(!document.hidden&&!chat.hidden)refreshToday()},60000)
 function bubble(text,user=false) {
  const el=document.createElement('div')
  el.className=user?'bubble user':'bubble'
@@ -320,6 +440,18 @@ function addStayFields(response,fields){
    if(key==='arrival'){
      input.type='date'
      input.min=hotelDate()
+     input.max='2099-12-31'
+     const open=calendarButton('Календарь',()=>pickArrival(input.value,date=>{
+       input.value=date
+       input.min=hotelDate()
+       if(!inputs.nights&&!inputs.count)form.requestSubmit()
+     }))
+     const group=document.createElement('div')
+     group.className='arrival-row'
+     label.append(input)
+     group.append(label,open)
+     form.append(group)
+     continue
    }else{
      input.type='number'
      input.inputMode='numeric'
@@ -363,7 +495,7 @@ function send(value){
    return
  }
  chat.classList.remove('intro')
- welcome.querySelector('button')?.remove()
+ welcome.querySelectorAll('button').forEach(button=>button.remove())
  welcome.querySelector('small')?.remove()
  bubble(question,true)
  messages.querySelectorAll('.stay-fields').forEach(el=>el.remove())
@@ -375,6 +507,7 @@ function send(value){
    for(const line of result.text.split('\n')){
      const row=document.createElement('div')
      row.textContent=line
+     if(result.notice&&line.startsWith(result.notice))row.className='arrival-note'
      if(line.includes(' = ')||line.startsWith('Ваша выгода'))row.className='stay-total'
      response.append(row)
    }
@@ -384,15 +517,19 @@ function send(value){
    const link=document.createElement('a')
    link.textContent=label
    link.href=href
-   if((id==='book'||id==='groupBook')&&result.quote){
+   if((id==='book'||id==='groupBook')&&(result.quote||result.fallback)){
      const url=new URL(BOOKING_URL)
      const format=date=>date.split('-').reverse().join('.')
      if(id==='book')url.searchParams.set('adultsCount',conversation.count)
-     url.searchParams.set('fromDate',format(conversation.arrival))
-     url.searchParams.set('toDate',format(departure(conversation)))
+     if(conversation.arrival){
+       url.searchParams.set('fromDate',format(conversation.arrival))
+       if(conversation.nights)url.searchParams.set('toDate',format(departure(conversation)))
+     }
      link.href=url.href
-     link.textContent='Продолжить бронирование'
+     if(conversation.requestedTime)link.dataset.arrivalTime=conversation.requestedTime
+     link.textContent=result.fallback?'Забронировать по стандартному тарифу':'Продолжить бронирование'
    }
+   if(id==='call'&&result.fallback)link.textContent='Позвонить · +7 (4012) 972-377'
    if(id==='taxiTo'||id==='taxiFrom'||href.startsWith('https://yandex.ru/')){link.target='_blank';link.rel='noopener noreferrer'}
    response.append(link)
  }

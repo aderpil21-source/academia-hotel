@@ -275,3 +275,95 @@ test('retain confirmed category for dates only, ask again if party changes',()=>
  reply('Коллектив',a)
  assert.deepEqual(reply('Творческий коллектив',a).links,['call'])
 })
+
+import {greetingAt,arrivalNotice,lateHour} from '../assets/concierge.mjs'
+import {menus} from '../assets/rates.mjs'
+test('greetings and dates follow the Kaliningrad clock including midnight',()=>{
+ for(const [time,word] of [['03:59','Здравствуйте'],['04:00','Доброе утро'],['09:59','Доброе утро'],['10:00','Добрый день'],['15:59','Добрый день'],['16:00','Добрый вечер'],['20:59','Добрый вечер'],['21:00','Здравствуйте']]){
+   const g=greetingAt(new Date('2026-12-19T'+time+':00Z'))
+   assert.equal(g.greeting,word)
+   assert.equal(g.day,'19 декабря')
+ }
+ assert.deepEqual(greetingAt(new Date('2026-12-31T22:00Z')),{date:'2027-01-01',day:'1 января',greeting:'Здравствуйте'})
+})
+test('late arrival reminder starts at 21:00 local and respects the selected arrival day',()=>{
+ const at=t=>new Date('2026-12-19T'+t+':00Z')
+ assert.equal(lateHour,21)
+ assert.equal(arrivalNotice('2026-12-19','',at('18:59')),'')
+ assert.match(arrivalNotice('2026-12-19','',at('19:00')),/Поздний заезд/)
+ assert.equal(arrivalNotice('2026-12-20','',at('21:59')),'')
+ assert.match(arrivalNotice('2026-12-19','',at('22:00')),/прошла/)
+ assert.match(arrivalNotice('2026-12-20','',at('22:00')),/14:00/)
+ const s={}
+ const q=reply('Нас двое с 5 июля 2099 на 1 ночь, приедем в 21:00',s)
+ assert.deepEqual(q.links,['book','call'])
+ assert.match(q.text,/Поздний заезд/)
+ assert.match(q.text.replace(/\s/g,''),/5700₽×1=5700₽/)
+ assert.doesNotMatch(reply('С 6 июля 2099',s).text,/Поздний заезд/)
+ assert.deepEqual(reply('Нас двое завтра на ночь в 20:59',{}).links,['book'])
+})
+test('tariff carousel offers applicant, student, employee, team, delegation, federal and taxi access',()=>{
+ for(const label of menus.filter(x=>x!=='Агентство'))assert.ok(home.includes(label),label)
+ assert.ok(home.slice(0,2).includes('Тариф для абитуриентов'))
+ assert.ok(home.includes('Такси до гостиницы'))
+ assert.ok(home.includes('Все тарифы'))
+ for(const label of menus.filter(x=>x!=='Агентство')){
+   const s={}
+   const r=reply(label,s)
+   assert.deepEqual(r.fields,['count'],label)
+   const size=/Спортивный|Делегация/.test(label)?'20 человек':'2 гостя'
+   let next=reply(size,s)
+   if(s.question==='eligibility')next=reply('Да',s)
+   assert.deepEqual(next.fields,['arrival','nights'],label)
+   const rooms=reply('С 5 июля 2099 на три ночи',s)
+   assert.equal(s.step,'roomType',label)
+   assert.doesNotMatch(rooms.text,/₽/)
+   const bill=reply(rooms.choices[0],s)
+   assert.equal(bill.quote,true,label)
+   assert.equal(s.count,parseInt(size),label)
+   assert.deepEqual(bill.links,[label==='Стандартный тариф'?'book':'call'],label)
+ }
+})
+test('applicant tariff asks for date and room, never extends a discount to accompanying parents',()=>{
+ const s={}
+ assert.match(reply('Тариф для абитуриентов',s).text,/Сколько абитуриентов/)
+ assert.match(reply('2 абитуриента',s).text,/Западный филиал/)
+ reply('Да',s)
+ reply('С 19.12.2099',s)
+ const room=reply('2 ночи',s)
+ assert.ok(room.choices.includes('Двухместный'))
+ assert.doesNotMatch(room.text,/₽/)
+ const bill=reply('Двухместный',s)
+ assert.match(bill.text.replace(/\s/g,''),/1400₽×2=2800₽.*2700₽/)
+ assert.deepEqual(bill.links,['call'])
+ reply('Сначала',s)
+ reply('Тариф для абитуриентов',s)
+ const mixed=reply('1 абитуриент с мамой',s)
+ assert.deepEqual(mixed.links,['call'])
+ assert.doesNotMatch(mixed.text,/₽/)
+})
+test('party limits lead to two actions, exact limits allow eligibility questions',()=>{
+ for(const [tariff,min] of [['Делегация',10],['Спортивный-20',15],['Спортивный-30',15]]){
+   for(const count of [1,min-1,min]){
+     const s={}
+     reply(tariff,s)
+     const r=reply(String(count),s)
+     if(count===min){assert.equal(s.question,'eligibility');continue}
+     assert.ok(r.fallback&&r.text.includes(String(min)))
+     assert.deepEqual(r.links,[count===1?'book':'groupBook','call'])
+     assert.equal(s.count,count)
+     assert.equal(s.candidate,undefined)
+   }
+ }
+})
+test('room layout and quantified role maintain the selected tariff',()=>{
+ for(const [label,size,room,code] of [['Спортивный-30','15 спортсменов','По двое','sport30'],['Сотрудник РАНХиГС','2 сотрудника','По одному','academic'],['Тариф для абитуриентов','3 абитуриента','Двухместный + одноместный','academic']]){
+   const s={}
+   for(const q of [label,size,'Да','С 10 января 2099 на три ночи'])reply(q,s)
+   const bill=reply(room,s)
+   assert.equal(s.count,parseInt(size))
+   assert.equal(s.plan,code)
+   assert.ok(bill.quote)
+   assert.match(bill.detail,/Одноместный/)
+ }
+})
