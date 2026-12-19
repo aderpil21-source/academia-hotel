@@ -315,6 +315,24 @@ function exerciseGuestJourney() {
   check(document.activeElement === find('#chat-input'), 'Chat input did not receive focus');
   find('.quick button').click();
   check(find('#messages').lastElementChild.textContent.includes('одноместный'), 'Concierge did not answer about rooms');
+  const askGuest = text => {
+    find('#chat-input').value = text;
+    find('#chat-form').requestSubmit();
+    return find('#messages').lastElementChild;
+  };
+  check(askGuest('Где оставить багаж?').textContent.includes('первом этаже'), 'Luggage answer missing');
+  check(askGuest('Нас двое на три ночи').textContent.replace(/\s/g,'').includes('8250'), 'Quote missing');
+  const upgrade = askGuest('А повышенный комфорт?');
+  check(upgrade.textContent.replace(/\s/g,'').includes('10200'), 'Lost night count');
+  const start = upgrade.querySelector('input[type=date]');
+  start.value = '2099-12-31';
+  start.dispatchEvent(new Event('change'));
+  const checkLink = upgrade.querySelector('a[href*="bookonline24.ru"]');
+  const params = new URL(checkLink.href).searchParams;
+  check(params.get('adultsCount') === '2' && params.get('toDate') === '03.01.2100', 'Chat handoff lost guests or dates');
+  check(find('#chat').scrollWidth <= find('#chat').clientWidth, 'Chat overflows');
+  askGuest('Сначала');
+  check(!find('#messages').querySelector('.user'),'Previous conversation was not cleared');
   find('#chat-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   check(document.activeElement === launcher, 'Escape did not restore chat focus');
   check(find('#chat').hidden && launcher.getAttribute('aria-expanded') === 'false', 'Concierge did not close');

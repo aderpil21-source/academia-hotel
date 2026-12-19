@@ -209,3 +209,24 @@ main .masthead{background:#fff}
   #services h2 { font-size: clamp(28px, 8vw, 33px); }
   #cafe .split { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Guest dialogue */
+.chat {width:400px;height:min(630px,calc(100dvh - 106px));}
+.chat .messages {max-height:none;min-height:0;overscroll-behavior:contain}
+.chat .bubble {overflow-wrap:anywhere;line-height:1.45}
+.chat .bubble a {display:block;border:1px solid #c9d0df;border-radius:10px;padding:9px 10px;margin-top:8px;color:var(--navy);font-weight:600;background:white}
+.chat .bubble a:first-of-type {background:var(--navy);border-color:var(--navy);color:white}
+.chat .bubble label {display:block;margin-top:10px;font-size:13px;font-weight:600}
+.chat .bubble input {display:block;width:100%;margin-top:5px;background:white;color:var(--navy)}
+.chat .quick {max-height:28%;overflow:auto;flex-shrink:0;overscroll-behavior:contain;padding:7px 12px}
+.chat .quick button {min-height:38px;font-size:13px;padding:7px 11px}
+.chat input {font-size:16px}
+.chat :is(a,button,input):focus-visible {outline:2px solid #ef6632;outline-offset:1px}
+.chat .chat-head button {min-width:40px;min-height:40px}
+@media(max-width:600px),(max-height:560px){
+ .chat {right:8px;bottom:8px;max-width:calc(100vw - 16px);height:min(640px,calc(100dvh - 16px));max-height:calc(100dvh - 16px);padding-bottom:env(safe-area-inset-bottom)}
+ .chat .chat-head {padding:9px 14px;align-items:center}
+ .chat .messages {padding:10px}
+ .chat .quick {max-height:24%}
+ .chat form {padding:8px}
+}

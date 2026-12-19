@@ -1,3 +1,4 @@
+import {reply,home} from './concierge.mjs?v=1'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];const menu=$('#menu');menu.onclick=()=>{const v=$('#nav').classList.toggle('open');menu.setAttribute('aria-expanded',v)};$$('#nav a').forEach(a=>a.onclick=()=>{$('#nav').classList.remove('open');menu.setAttribute('aria-expanded','false')});const d=$('#request'),a=$('#arrive'),b=$('#depart'),g=$('#guests');
@@ -64,7 +65,6 @@ const requestClose = d?.querySelector('.close');
 if (requestClose) requestClose.onclick=()=>d.close();const chat = $('#chat');
 const chatLaunchers = $$('[data-chat]');
 const welcome = chat?.querySelector('.messages .bubble');
-if (welcome) welcome.textContent += ' Не указывайте здесь паспортные данные, номера телефонов, банковских карт и сведения о бронировании.';
 let chatOpener;
 function toggleChat(open) {
   chat.hidden = !open;
@@ -81,7 +81,92 @@ chatLaunchers.forEach(button => button.onclick = () => {
   }
 });
 $('#chatclose').onclick = () => toggleChat(false);
-function answer(s){s=s.toLowerCase();if(/администратор|человек|телефон|связ|контакт/.test(s))return 'Администратор доступен круглосуточно: +7 (4012) 972-377, khotel-zf@ranepa.ru.';if(/отмен|оплат|безнал|карт/.test(s))return 'Оплата банковской картой или безналичным переводом. При отмене до дня заезда вернём всю предоплату. При поздней отмене, опоздании или незаезде плата составит не больше стоимости одних суток проживания. Реквизиты уточнит администратор: +7 (4012) 972-377.';if(/скид|акци/.test(s))return 'Онлайн-бронирование предусмотрено по стандартному тарифу. Специальные условия для делегаций, спортивных команд, командированных гостей, студентов, абитуриентов, сотрудников и групп уточняйте в гостинице: +7 (4012) 972-377.';if(/отзыв/.test(s))return 'В разделе «Отзывы» собраны ссылки на Яндекс Путешествия и Островок.';if(/новост|афиш/.test(s))return 'В разделе «Новости» есть полезные материалы и ссылка на туристическую афишу региона.';if(/цен|стоим|брон|номер|тариф/.test(s))return 'Есть одноместный стандарт (от 18 м²), двухместный стандарт (от 24 м²) и двухместный повышенного комфорта (от 28 м²). Актуальные цены и наличие проверьте в разделе «Бронирование».';if(/заезд|выезд|засел|время/.test(s))return 'Заезд с 14:00, выезд до 12:00. Другие условия согласуйте с администратором.';if(/парков|машин/.test(s))return 'При гостинице есть гостевая парковка. Условия уточняются на стойке регистрации.';if(/завтрак|кафе|питан|обед/.test(s))return 'В кафе доступны завтрак и обед. Питание оплачивается отдельно. Завтрак с 8:00 до 10:00.';if(/wifi|wi-fi|интернет|вай/.test(s))return 'Wi-Fi бесплатно в номерах и на территории гостиницы.';if(/город|посмотр|маршрут|достопримеч|калининград/.test(s))return 'Начните с острова Канта, Музея янтаря и Амалиенау. Ссылки на маршруты есть в разделе «Калининград».';if(/адрес|проезд|где/.test(s))return 'Калининград, улица Артиллерийская, 62. Маршрут доступен в разделе «Контакты».';if(/багаж|такси/.test(s))return 'Администратор поможет с хранением багажа и вызовом такси. Телефон +7 (4012) 972-377.';return 'Этот вопрос лучше уточнить у администратора: +7 (4012) 972-377.'}function add(s,c){let el=document.createElement('div');el.className='bubble '+c;el.textContent=s;$('#messages').append(el);$('#messages').scrollTop=$('#messages').scrollHeight}function send(s){if(!s.trim())return;add(s,'user');add(answer(s),'');$('#chat-input').value=''}$('#chat-form').onsubmit=e=>{e.preventDefault();send($('#chat-input').value)};$$('.quick button').forEach(x=>x.onclick=()=>send(x.textContent));document.addEventListener('keydown', event => {
+const mapLink = place => 'https://yandex.ru/maps/?text=' + encodeURIComponent('Калининград '+place)
+const reception='mailto:khotel-zf@ranepa.ru'
+const actions = {
+ call:['Позвонить','tel:+74012972377'], mail:['Написать',reception],
+ request:['Запросить условия',reception+'?subject='+encodeURIComponent('Условия размещения')+'&body='+encodeURIComponent('Здравствуйте! Подскажите, пожалуйста, условия размещения.\nДаты поездки: \nЧисло гостей: \nКатегория номера: ')],
+ single:['Одноместный · от 18 м²','single-room.html'],double:['Двухместный · от 24 м²','double-room.html'],comfort:['Комфорт · от 28 м²','comfort-room.html'],
+ rooms:['Смотреть номера','rooms.html'],book:['Проверить даты',BOOKING_URL], terms:['Условия','booking.html#booking-terms'],
+ special:['Спецтарифы','offers.html#special-rates'], photos:['Фотогалерея','gallery.html'], services:['Все услуги','services.html'],
+ cafe:['Режим кафе','services.html#cafe'], city:['Путеводитель','guests.html#city'], news:['Новости','news.html'],
+ reviews:['Отзывы','about.html#reviews'],feedback:['Оставить отзыв','feedback.html'],
+ map:['Гостиница на карте',mapLink('Артиллерийская 62 гостиница Академическая')],kant:['Остров на карте',mapLink('остров Канта')],
+ amber:['Музей на карте',mapLink('Музей янтаря')],villas:['Район на карте',mapLink('Амалиенау')]
+}
+const conversation = {}
+const messages = $('#messages'), quick = $('.chat .quick'), field = $('#chat-input')
+function prompts(choices) {
+ quick.replaceChildren()
+ for (const label of new Set(choices===home ? home : [...choices,'Сначала'])) {
+   const button=document.createElement('button')
+   button.type='button'
+   button.textContent=label
+   button.onclick=()=>send(label)
+   quick.append(button)
+ }
+ quick.scrollTop=0
+}
+function bubble(text,user=false) {
+ const el=document.createElement('div')
+ el.className=user?'bubble user':'bubble'
+ el.textContent=text
+ messages.append(el)
+ return el
+}
+function send(value){
+ const question=value.trim()
+ if(!question)return
+ const fromButton=quick.contains(document.activeElement)
+ const result=reply(question,conversation)
+ if(question==='Сначала')messages.replaceChildren()
+ else bubble(question,true)
+ const response=bubble(result.text)
+ for(const id of result.links) {
+   const [label,href]=actions[id]
+   const link=document.createElement('a')
+   link.textContent=label
+   link.href=href
+   if(id==='book'){
+     const count=conversation.count|| (conversation.kind==='single'?1:0)
+     const nights=conversation.nights
+     const date=document.createElement('input')
+     date.type='date'
+     date.min=hotelDate()
+     date.value=conversation.arrival || (a?.value && a.validity.valid?a.value:'')
+     const label=document.createElement('label')
+     label.textContent='Дата заезда'
+     label.append(date)
+     response.append(label)
+     const update=()=>{
+       const url=new URL(BOOKING_URL)
+       if(count)url.searchParams.set('adultsCount',count)
+       if(date.value && date.validity.valid){
+         const end=new Date(date.value+'T00:00:00Z')
+         end.setUTCDate(end.getUTCDate()+(nights||1))
+         const until=!nights&&a?.value===date.value&&b?.value>date.value&&b.validity.valid?b.value:end.toISOString().slice(0,10)
+         url.searchParams.set('fromDate',date.value.split('-').reverse().join('.'))
+         url.searchParams.set('toDate',until.split('-').reverse().join('.'))
+         link.textContent='Проверить до '+url.searchParams.get('toDate')
+       }else link.textContent='Выбрать даты'
+       link.href=url.href
+     }
+     date.onchange=()=>{conversation.arrival=date.validity.valid?date.value:'';update()}
+     link.addEventListener('click',e=>{date.min=hotelDate();if(!date.reportValidity()){e.preventDefault();return}update()})
+     update()
+   }
+   if(href.startsWith('https://yandex.ru/')){link.target='_blank';link.rel='noopener noreferrer'}
+   response.append(link)
+ }
+ field.value=''
+ prompts(result.choices)
+ if(fromButton)quick.querySelector('button')?.focus({preventScroll:true})
+ messages.scrollTop=Math.min(messages.scrollHeight, response.getBoundingClientRect().top-messages.getBoundingClientRect().top+messages.scrollTop-6)
+}
+$('#chat-form').onsubmit=event=>{event.preventDefault();send(field.value)}
+if(welcome)welcome.textContent='Здравствуйте! Помогу выбрать номер, рассчитать стоимость и спланировать поездку. Например, напишите «Нас двое на три ночи».\n\nНе указывайте здесь паспортные данные, номера телефонов, банковских карт и сведения о бронировании.'
+prompts(home)
+document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
   if (!chat.hidden) {
     toggleChat(false);
