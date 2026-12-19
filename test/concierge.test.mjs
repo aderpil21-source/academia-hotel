@@ -86,3 +86,7 @@ test('selected tariff and local hints',()=>{
  assert.deepEqual(suggest('123456',s),[])
  assert.deepEqual(s,saved)
 })
+
+test('standard no-show charge is limited to the first night',()=>{
+ for(const q of ['Если не приеду?', 'Незаезд', 'Не смогу приехать'])assert.match(reply(q,{}).text,/При незаезде оплата за первые сутки не возвращается/)
+})
