@@ -1,4 +1,4 @@
-import {identify,receipt,rates,menus} from './rates.mjs?v=calendar-1'
+import {identify,receipt,rates,menus} from './rates.mjs?v=hotel-sky-1'
 import {hotelDate, nextDate} from './booking-dates.mjs'
 
 const months='января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ')

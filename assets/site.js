@@ -1,5 +1,5 @@
-import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=calendar-1'
-import {departure,units} from './rates.mjs?v=calendar-1'
+import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=hotel-sky-1'
+import {departure,units} from './rates.mjs?v=hotel-sky-1'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];const menu=$('#menu');menu.onclick=()=>{const v=$('#nav').classList.toggle('open');menu.setAttribute('aria-expanded',v)};$$('#nav a').forEach(a=>a.onclick=()=>{$('#nav').classList.remove('open');menu.setAttribute('aria-expanded','false')});const d=$('#request'),a=$('#arrive'),b=$('#depart'),g=$('#guests');
@@ -322,7 +322,7 @@ function welcomeDate(){
  const example=welcome.querySelector('.example-question')
  const line=welcome.querySelector('.greeting')
  if(!line)return
- line.textContent=greeting+'! Когда вас ждать в Калининграде?'
+ line.textContent=greeting+'! Когда вас ждать в «Академической»?'
  welcome.querySelector('.open-calendar').textContent='Сегодня, '+day+' · Выбрать дату'
  example.textContent='Номер на двоих с '+day+' на три ночи'
  example.setAttribute('aria-label','Вставить пример. '+example.textContent)

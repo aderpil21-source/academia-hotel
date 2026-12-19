@@ -1,3 +1,4 @@
+import {copyWeather} from './publish-weather.mjs'
 import {pruneGallery} from './gallery-filter.mjs'
 import {buildDesign} from "./design-build.mjs"
 import {validate} from "../assets/news.mjs"
@@ -29,6 +30,7 @@ export async function buildSite(source = '.', destination = 'site', newsroom = f
     await cp(join(root, entry), join(output, entry), {recursive: true});
   }
 await pruneGallery(output)
+  await copyWeather(join(root,'site-ru'),output)
   // Use only the export produced by the public review exporter, never private DB records.
   const snapshot = await readFile(join(root, 'site-ru/assets/published-reviews.json'), 'utf8');
   const data = JSON.parse(snapshot);

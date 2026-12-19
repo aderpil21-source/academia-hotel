@@ -4,6 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
+    - cron: '17 3,15,21 * * *' # refresh the hourly hotel forecast between regular builds
     - cron: '0 9 * * *' # 12:00 Moscow (UTC+3)
 permissions:
   contents: write
@@ -22,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Refresh authorized review feed
         id: review_sync
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: github.event.schedule == '0 9 * * *' || github.event_name == 'workflow_dispatch'
         env:
           TL_CLIENT_ID: ${{ secrets.TL_CLIENT_ID }}
           TL_CLIENT_SECRET: ${{ secrets.TL_CLIENT_SECRET }}

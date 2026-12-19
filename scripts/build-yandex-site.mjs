@@ -1,3 +1,4 @@
+import {publishWeather} from './publish-weather.mjs'
 import {pruneGallery} from './gallery-filter.mjs'
 import {mkdir,readdir,readFile,writeFile,cp,stat} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
@@ -7,6 +8,7 @@ const out=resolve('site-ru');
 await mkdir(out,{recursive:true});
 await cp('assets',join(out,'assets'),{recursive:true});
 await pruneGallery(out)
+await publishWeather(out)
 for(const f of (await readdir('.')).filter(f=>f.endsWith('.html'))){
  let html=await readFile(f,'utf8');
  if(['index.html','about.html'].includes(f)){
