@@ -328,9 +328,10 @@ function exerciseGuestJourney() {
   const previousAnswer = find('#messages').lastElementChild;
   hintInput.value = 'абитур';
   hintInput.dispatchEvent(new Event('input'));
-  check(find('#chat-hints [role=option]'), 'No live suggestions');
+  const firstHint=find('#chat-hints [role=option]')?.textContent;
+  check(firstHint && /абитуриент/i.test(firstHint), 'No relevant applicant suggestion');
   for(const key of ['ArrowDown','Enter']) hintInput.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
-  check(hintInput.value.includes('абитуриента') && previousAnswer === find('#messages').lastElementChild, 'Hint selection failed');
+  check(hintInput.value === firstHint && find('#chat-hints').hidden && previousAnswer === find('#messages').lastElementChild, 'Hint selection failed');
   hintInput.value = '';
   const askGuest = text => {
     find('#chat-input').value = text;
