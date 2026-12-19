@@ -25,7 +25,17 @@ export function season(iso){
  if(md>='12-24'||md<='01-10'||(md>='05-01'&&md<='10-15'))return 2
  return md<'03-01'||md>='11-16'?0:1
 }
-const startingPrice=prices=>(Math.min(...prices)===Math.max(...prices)?'':'от ')+money(Math.min(...prices))
+const periods=[
+ ['11 января – конец февраля · 16 ноября – 23 декабря',0],
+ ['1 марта – 30 апреля · 16 октября – 15 ноября',1],
+ ['1 мая – 15 октября · 24 декабря – 10 января',2]
+]
+const monthly=[
+ [['1–10 января',2],['11–31 января',0]], [['Февраль',0]], [['Март',1]], [['Апрель',1]],
+ [['Май',2]], [['Июнь',2]], [['Июль',2]], [['Август',2]], [['Сентябрь',2]],
+ [['1–15 октября',2],['16–31 октября',1]], [['1–15 ноября',1],['16–30 ноября',0]],
+ [['1–23 декабря',0],['24–31 декабря',2]], [['Июнь – август',2]]
+]
 const categories={single:'одноместный стандарт',double:'двухместный стандарт',comfort:'повышенный комфорт'}
 export function calculate({arrival,nights=1,plan='standard',kind='double',extra,parking,early,late,seasonId}){
  const row=rates[plan]
@@ -47,11 +57,13 @@ export function calculate({arrival,nights=1,plan='standard',kind='double',extra,
  return {room,bed,car,counts,fee,uncertain:half.size>1,total:room+bed+car+fee*(Number(!!early)+Number(!!late))}
 }
 export function identify(q,state){
- if(/спортив|спорткоманд|спортсмен|спорт (20|30)/.test(q)||state.topic==='sport'&&/^(20|30)$/.test(q))
-   return /(?:спорт[а-я]* |^|тариф )30(?:\D|$)/.test(q)?'sport30':/(?:спорт[а-я]* |^|тариф )20(?:\D|$)/.test(q)?'sport20':'sport'
+ if(/спортив|спорткоманд|спортсмен|спорт ?(20|30)/.test(q)||state.topic==='sport'&&/^(20|30)$/.test(q)){
+   const code=q.match(/(?:спортивный|спортивному|спортивного|спорт|тариф) ?(20|30)(?!\d| (?:чел|гост|спортсмен|участник))/)
+   return code?'sport'+code[1]:/^(20|30)$/.test(q)?'sport'+q:'sport'
+ }
  if(/делегац/.test(q))return 'delegation'
  if(/федерал|фоив/.test(q))return 'federal'
- if(/абитур|студен[тч]|учебный тариф|сотрудник.*(?:ранх|академ|филиал)/.test(q))return 'academic'
+ if(/абитур|студен[тч]|учебный тариф|сотрудник.*(?:ранх|академ|филиал)|ранх.*сотрудник/.test(q))return 'academic'
  if(/основн(?:ой|ому|ого|ым)|канал.*бронир/.test(q))return 'base'
  if(/стандартн(?:ый|ому|ого|ым|ая)|обычный тариф|без скид/.test(q))return 'standard'
 }
@@ -66,7 +78,7 @@ export function tariffInfo(q,state,say){
  if(plan==='sport'){
    const size=q.match(/(\d+) (?:чел|гост|спортсмен|участник)/)
    const short=size&&Number(size[1])<15
-   return say((short?'Указанная команда меньше 15 человек. ':'')+sport+'\nДвухместный стандарт за сутки\n• Спортивный-20 — '+startingPrice(rates.sport20.double)+'\n• Спортивный-30 — '+startingPrice(rates.sport30.double)+'\nУкажите даты для расчёта.',['request'],['Спортивный-20','Спортивный-30','Стандартный тариф'],'sport')
+   return say((short?'Указанная команда меньше 15 человек. ':'')+sport+'\nВыберите тариф, чтобы узнать стоимость.',['request'],['Спортивный-20','Спортивный-30','Стандартный тариф'],'sport')
  }
  if(plan){
    const size=q.match(/(\d+) (?:чел|гост|спортсмен|участник)/)
@@ -76,7 +88,7 @@ export function tariffInfo(q,state,say){
  }
  if(/низк[а-я]* сезон|высок[а-я]* сезон|средн[а-я]* сезон/.test(q)){
    state.seasonId=/высок/.test(q)?2:/средн/.test(q)?1:0
-   delete state.arrival
+   delete state.arrival;delete state.month
  }
  return null
 }
@@ -89,9 +101,27 @@ export function priceText(state){
  const units=({one:'ночь',few:'ночи'}[new Intl.PluralRules('ru').select(nights)]||'ночей')
  const lines=['«'+names[plan]+'» · '+nights+' '+units+' · без питания']
  if(plan!=='standard')lines.push('Специальные условия. '+rules[plan])
- if(unknown&&!kind&&!state.nights&&!state.parking&&!state.early&&!state.late&&!extra){
+ if(unknown){
+   const spans=state.month?monthly[state.month-1]:periods
    const titles={...categories,bed:'дополнительная кровать',fold:'раскладная кровать'}
-   lines.push('Стоимость за сутки',...Object.entries(row).map(([k,a])=>'• '+titles[k]+' — '+startingPrice(a)),'Дополнительное место доступно по запросу в двухместном стандарте. Укажите даты для расчёта.')
+   const keys=kind?[kind]:Object.keys(categories)
+   if(!kind&&!state.nights&&!state.parking&&!state.early&&!state.late)keys.push(...Object.keys(row).filter(k=>!categories[k]))
+   for(const [label,id] of spans){
+     lines.push('\n'+label)
+     for(const key of keys){
+       if(!categories[key]){lines.push('• '+titles[key]+' — '+money(row[key][id])+' за сутки');continue}
+       const bill=calculate({...state,kind:key,extra,seasonId:id})
+       if(!bill)return 'Для дополнительного места выберите двухместный стандарт.'
+       lines.push('• '+titles[key]+' — '+money(bill.total)+(nights>1?' за '+nights+' '+units:' за сутки'))
+       if(nights>1||extra||bill.car||bill.fee)lines.push('Номер · '+money(row[key][id])+' в сутки')
+       if(extra)lines.push('Включена доплата за '+(extra==='fold'?'раскладную':'дополнительную')+' кровать · '+money(row[extra][id])+' в сутки')
+       if(bill.fee)lines.push('Доплата за '+[state.early?'ранний заезд':'',state.late?'поздний выезд':''].filter(Boolean).join(' и ')+' · по '+money(bill.fee))
+     }
+   }
+   if(state.parking)lines.push('Включена парковка · 300 ₽ в сутки.')
+   if(nights>1)lines.push('Суммы указаны для поездки в пределах одного периода. Укажите даты, чтобы рассчитать каждую ночь.')
+   else lines.push('Укажите даты заезда и выезда для расчёта.')
+   if(extra||state.early||state.late||plan!=='standard')lines.push('Условия и наличие подтвердит администратор.')
    return lines.join('\n')
  }
  if(arrival)lines.push('Заезд '+arrival.split('-').reverse().join('.'))
@@ -102,9 +132,9 @@ export function priceText(state){
    if(!bill)return 'Для дополнительного места выберите двухместный стандарт. Для длительного проживания свяжитесь со стойкой.'
 
    const prefix=kind?'':'• '
-   lines.push(prefix+categories[key]+' — '+(unknown?'от ':'')+money(bill.total))
+   lines.push(prefix+categories[key]+' — '+money(bill.total))
    if(kind){
-     if(!unknown)lines.push(bill.counts.flatMap((n,i)=>n?[n+' × '+money(row[key][i])]:[]).join('\n'))
+     lines.push(bill.counts.flatMap((n,i)=>n?[n+' × '+money(row[key][i])]:[]).join('\n'))
      if(extra)lines.push('Включена доплата за '+(extra==='fold'?'раскладную':'дополнительную')+' кровать · '+money(bill.bed)+'. Место по запросу.')
      if(bill.car)lines.push('Включена парковка · '+money(bill.car)+' (300 ₽ в сутки).')
      if(bill.fee)lines.push('Включено по '+money(bill.fee)+' за '+[state.early?'ранний заезд':'',state.late?'поздний выезд':''].filter(Boolean).join(' и ')+'. По согласованию.')
@@ -112,7 +142,6 @@ export function priceText(state){
    }
  }
  if(!kind&&(state.early||state.late||state.parking))lines.push('Выберите категорию для детализации доплат.')
- if(unknown)lines.push('Показан минимум. Укажите даты, например «с 23 по 26 декабря».')
 
  if(plan!=='standard'||extra||state.early||state.late)lines.push('Условия и наличие подтвердит администратор.')
  else lines.push('Ориентировочная сумма. Итоговую цену номера покажет форма бронирования.')

@@ -337,6 +337,9 @@ function exerciseGuestJourney() {
     find('#chat-form').requestSubmit();
     return find('#messages').lastElementChild;
   };
+  const julyQuote=askGuest('Двухместный в июле').textContent.replace(/\s/g,'');
+  check(julyQuote.includes('5700₽')&&!julyQuote.includes('2750₽'),'Incorrect daily rate for July');
+  askGuest('Сначала');
   const unknown=askGuest('Сколько стоит аренда велосипеда?');
   check(unknown.textContent.includes('Этот вопрос лучше уточнить') && !unknown.textContent.includes('Завтрак'),'Unrelated answer');
   check(unknown.querySelector('a[href="tel:+74012972377"]')?.textContent.includes('972-377'),'Missing direct reception number');

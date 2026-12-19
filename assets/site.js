@@ -1,5 +1,5 @@
-import {reply,home,suggest} from './concierge.mjs?v=direct-go-1'
-import {priceText} from './rates.mjs?v=2'
+import {reply,home,suggest} from './concierge.mjs?v=sheet-1'
+import {priceText} from './rates.mjs?v=sheet-1'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];const menu=$('#menu');menu.onclick=()=>{const v=$('#nav').classList.toggle('open');menu.setAttribute('aria-expanded',v)};$$('#nav a').forEach(a=>a.onclick=()=>{$('#nav').classList.remove('open');menu.setAttribute('aria-expanded','false')});const d=$('#request'),a=$('#arrive'),b=$('#depart'),g=$('#guests');
@@ -277,9 +277,9 @@ function send(value){
      date.onchange=()=>{
        if(!date.validity.valid)return
        snapshot.arrival=date.value
-       delete snapshot.seasonId
+       delete snapshot.seasonId;delete snapshot.month
        if(result.quote)priceNode.textContent=priceText(snapshot)
-       if(response===messages.lastElementChild){conversation.arrival=date.value;delete conversation.seasonId}
+       if(response===messages.lastElementChild){conversation.arrival=date.value;delete conversation.seasonId;delete conversation.month}
        update()
      }
      if(id==='book')link.addEventListener('click',e=>{date.min=hotelDate();if(!date.reportValidity()){e.preventDefault();return}update()})

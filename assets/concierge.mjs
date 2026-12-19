@@ -1,7 +1,13 @@
-import {tariffInfo, identify, priceText, menus} from './rates.mjs?v=2'
+import {tariffInfo, identify, priceText, menus} from './rates.mjs?v=sheet-1'
 import {hotelDate, nextDate} from './booking-dates.mjs'
 
 const months='января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ')
+const monthWords=['январ','феврал','март','апрел','ма','июн','июл','август','сентябр','октябр','ноябр','декабр']
+function namedMonth(q){
+ if(/(?:^| )летом(?:$|[ ?!])/.test(q))return 13
+ const word=q.match(/(?:^|[^а-я])((?:январ|феврал|апрел|июн|июл|сентябр|октябр|ноябр|декабр)[ьяе]|(?:март|август)[ае]?|ма[йяе])(?=$|[^а-я])/)
+ return word?monthWords.findIndex(prefix=>word[1].startsWith(prefix))+1:0
+}
 const dateToken='(\\d{1,2})(?:\\.(\\d{1,2})| ('+months.join('|')+'))?(?:[. ](20\\d\\d))?'
 const rangePattern=new RegExp('(?:^|\\s)(?:с )?'+dateToken+' (?:по|до) '+dateToken+'(?=$|[\\s,.!?])')
 function tripDates(q,today) {
@@ -61,7 +67,7 @@ export function normalize(raw){
  .replace(/двух мест|двухмесн|двумест|2 мест/g,'двухмест').replace(/одномесн|одно мест|1 мест/g,'одномест').replace(/тариф[ф]+/g,'тариф').replace(/раскладушк/g,'раскладн')
 }
 export function reply(raw, state = {}) {
- const q = normalize(raw)
+ const q = normalize(raw).replace(/(\d{1,2})\/(\d{2})(?:\/(20\d\d))?/g,(_,d,m,y)=>d+'.'+m+(y?'.'+y:'')).replace(/(\d{1,2}) (?:го|е) (?=[а-я])/g,'$1 ')
  if(/^(?:я )?(?:хочу )?(?:начать заново|сбросить диалог|очистить чат)$/.test(q))return reply('Сначала',state)
  if (state.topic==='room' && /^\d{1,2}$/.test(q))return reply(state.kind?q+' ночей':q+' гостей',state)
  const say = (text, links=[], choices=home, topic='') => {
@@ -114,7 +120,7 @@ export function reply(raw, state = {}) {
    return say('Гостевая парковка для проживающих — 300 ₽ в сутки. Парковка круглосуточная. Наличие мест уточните на стойке.', ['map','call'],state.kind?['Добавить парковку','Без парковки']:['Как добраться','Заезд и выезд'],'parking')
  if(timed&&!pricing&&!state.kind&&!selected)
    return say('Заезд с 14:00, выезд до 12:00. Ранний заезд и поздний выезд стоят по 50% суточной цены номера каждый. Обе услуги доступны по согласованию при наличии возможности.', ['call'],roomMenu)
- if(selected||option||timed||parked||/низк[а-я]* сезон|высок[а-я]* сезон|средн[а-я]* сезон/.test(q)||pricing&&/заезд|выезд/.test(q)){
+ if(selected||option||timed||namedMonth(q)&&/номер|двухмест|одномест|прожив|комфорт|на двоих/.test(q)||parked||/низк[а-я]* сезон|высок[а-я]* сезон|средн[а-я]* сезон/.test(q)||pricing&&/заезд|выезд/.test(q)){
    return quote(q+' тариф',state,say,ask)
  }
  if (/багаж|чемодан|камер[аеуы] хран|оставить вещи|сумк/.test(q))
@@ -166,8 +172,10 @@ function quote(q,state,say,ask) {
  if(/(?:[2-9]|\d{2,}|два|три|четыре|несколько) номер/.test(q))return say('Для нескольких номеров сообщите даты, число гостей в каждом номере и пожелания по кроватям. Стойка проверит варианты и общую стоимость.', ['request','call'],roomMenu)
  if(/(?:\d+|два|три|четыре|пять) (?:дня|дней)/.test(q)&&!/ноч|сут/.test(q))return say('Расчёт ведётся по ночам. Сколько ночей вы останетесь? Можно указать даты, например «с 10 по 13 августа».',[],['1 ночь','2 ночи','3 ночи','7 ночей'])
  const trip=tripDates(q,hotelDate())
+ const month=trip?0:namedMonth(q)
  if(trip?.error)return say(trip.error,[],roomMenu)
- if(trip){state.arrival=trip.arrival;delete state.seasonId}
+ if(trip){state.arrival=trip.arrival;delete state.seasonId;delete state.month}
+ else if(month){state.month=month;delete state.arrival;delete state.seasonId}
  if(!trip?.nights&&/на (?:\d+ |две |три )?недел|за недел|^недел/.test(q)) {
    const w=q.match(/(\d{1,2}|две|три) недел/)?.[1]||1
    q+=' '+7*(amounts[w]||Number(w))+' ночей'
@@ -182,7 +190,7 @@ function quote(q,state,say,ask) {
  const kind = /комфорт|повышенн|диван/.test(q)?'comfort':/одномест|дешев|эконом/.test(q)?'single':
    /двухмест|раздельн|отдельн.*кроват|две кроват|широк.*кроват|дополнительн.*мест/.test(q)?'double':''
  const priceOnly=/^(?:а )?(?:сколько (?:это )?стоит|сколько будет стоить|какая цена|цена|стоимость|цены|почем|дорого|сколько с меня)[?!. ]*$/.test(q)
- if (!trip&&!kind&&!count&&!nights&&!priceOnly&&!/брон|подоб|дешев|эконом|номер|тариф|свобод|наличи|прожив|прожить|жить|комнат|посчита|рассчит|места|сутки|ночь|сравни|кроват/.test(q))
+ if (!trip&&!month&&!kind&&!count&&!nights&&!priceOnly&&!/брон|подоб|дешев|эконом|номер|тариф|свобод|наличи|прожив|прожить|жить|комнат|посчита|рассчит|места|сутки|ночь|сравни|кроват/.test(q))
    return ask('Этот вопрос лучше уточнить у администратора. Нажмите на номер ниже, чтобы позвонить в любое время.')
  if (count>3 || (persons && !count)) {
    delete state.count; delete state.kind; delete state.nights
@@ -194,6 +202,7 @@ function quote(q,state,say,ask) {
    if(!n)return say('Укажите хотя бы одну ночь.',[],['1 ночь','2 ночи','3 ночи'])
    state.nights=n
  } else if (/за сутки|на сутки|за ночь|на ночь/.test(q)) state.nights=1
+ if(kind&&state.kind!==kind&&!count&&state.count===2&&kind==='single'&&/сравн|вместо|а если|а одномест/.test(q))state.count=1
  if(count){state.count=count;state.kind=count===1?'single':'double';if(count<3)delete state.extra}
  const remove=/без |убер|исключ|не нуж/.test(q)
  if(/парков|стоянк/.test(q))state.parking=!remove
@@ -204,6 +213,7 @@ function quote(q,state,say,ask) {
    else{state.extra=/раскладн/.test(q)?'fold':'bed';state.kind='double';state.count=3}
  }
  if(kind)state.kind=kind
+ if(!kind&&!count&&/^(?:а )?(?:тариф )?(?:стандарт|стандартный тариф)$/.test(q))state.plan='standard'
  if(/сравни|^номера$/.test(q)){delete state.kind;delete state.count;delete state.extra}
  if(state.count===3 && state.kind!=='double'||state.count>1&&state.kind==='single')
    return say('Эта категория не рассчитана на столько гостей. Выберите двухместный стандарт. Для третьего гостя нужно заранее согласовать дополнительное место.', ['double','call'],['Двухместный стандарт','Сначала'])

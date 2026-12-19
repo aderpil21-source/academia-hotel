@@ -127,3 +127,27 @@ test('guest prices omit internal rate labels and use a daily parking charge',()=
  assert.match(reply('Нас двое с 23 по 26 декабря',s).text.replace(/\s/g,''),/14150/)
  assert.match(reply('А с парковкой?',s).text.replace(/\s/g,''),/15050/)
 })
+
+test('approved worksheet: every published daily amount, by plan, room and bed',()=>{
+ const approved={"standard":{"single":[2550,3250,4800],"double":[2750,3850,5700],"comfort":[3400,4700,7100],"bed":[1400,1950,2850],"fold":[1200,1700,2500]},"base":{"single":[3100,4000,5900],"double":[3400,4800,7000],"comfort":[4150,5800,8700],"bed":[1700,2400,3500]},"sport20":{"single":[2050,2600,3840],"double":[2200,3050,4560],"comfort":[2750,3750,5680],"bed":[1150,1550,2280],"fold":[950,1350,2000]},"sport30":{"single":[1800,2250,3350],"double":[1950,2700,4000],"comfort":[2400,3300,5000],"bed":[980,1350,2000],"fold":[850,1200,1750]},"delegation":{"single":[1800,2250,3350],"double":[1960,2700,4000],"comfort":[2400,3300,5000],"bed":[980,1350,2000],"fold":[850,1200,1750]},"academic":{"single":[1250,1650,2400],"double":[1400,1950,2900],"comfort":[1700,2350,3550],"bed":[700,980,1450],"fold":[600,850,1250]},"federal":{"single":[2500,2500,2500],"double":[5000,5000,5000],"comfort":[5000,5000,5000],"bed":[2500,2500,2500]}}
+ assert.deepEqual(rates,approved)
+ const prompts={standard:'Стандартный тариф',base:'Основной тариф',sport20:'Спортивный-20',sport30:'Спортивный-30',delegation:'Делегация',academic:'Абитуриент РАНХиГС',federal:'Федеральный тариф'}
+ for(const [plan,items] of Object.entries(approved)){
+   for(const [i,month] of ['феврале','марте','июле'].entries()){
+     const answer=reply(prompts[plan]+' в '+month,{}).text.replace(/\s/g,'')
+     assert.deepEqual([...answer.matchAll(/(\d+)₽/g)].map(m=>Number(m[1])),Object.values(items).map(a=>a[i]),plan+' '+month)
+   }
+ }
+})
+test('month changes must not use an unrelated minimum',()=>{
+ const s={}
+ const price=q=>reply(q,s).text.replace(/\s/g,'')
+ assert.match(price('двухместный в июле'),/5700₽/)
+ assert.doesNotMatch(price('а летом?'),/2750₽/)
+ assert.match(price('а в январе?'),/5700₽.*2750₽/)
+ assert.match(price('а в октябре?'),/5700₽.*3850₽/)
+ assert.match(price('а в ноябре?'),/3850₽.*2750₽/)
+ assert.match(price('а в декабре?'),/2750₽.*5700₽/)
+ assert.match(price('с 23 по 26 декабря'),/14150₽/)
+ assert.match(price('а в марте?'),/11550₽/)
+})
