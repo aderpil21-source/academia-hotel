@@ -1,4 +1,4 @@
-import {reply,home,suggest} from './concierge.mjs?v=5'
+import {reply,home,suggest} from './concierge.mjs?v=go-1'
 import {priceText} from './rates.mjs?v=1'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
@@ -84,8 +84,18 @@ chatLaunchers.forEach(button => button.onclick = () => {
 $('#chatclose').onclick = () => toggleChat(false);
 const mapLink = place => 'https://yandex.ru/maps/?text=' + encodeURIComponent('Калининград '+place)
 const reception='mailto:khotel-zf@ranepa.ru'
+// Yandex Maps lists the hotel's building at Artilleriyskaya 62 as 62лит1.
+function goRoute(point){
+ const url=new URL('https://3.redirect.appmetrica.yandex.com/route')
+ url.searchParams.set(point+'-lat','54.7327003')
+ url.searchParams.set(point+'-lon','20.5538006')
+ url.searchParams.set('appmetrica_tracking_id','1178268795219780156')
+ return url.href
+}
 const actions = {
- call:['Позвонить','tel:+74012972377'], mail:['Написать',reception],
+ taxiTo:['Яндекс Go · до гостиницы',goRoute('end')],
+ taxiFrom:['Яндекс Go · от гостиницы',goRoute('start')],
+ call:['Администратор · +7 (4012) 972-377','tel:+74012972377'], mail:['Написать',reception],
  request:['Запросить условия',reception+'?subject='+encodeURIComponent('Условия размещения')+'&body='+encodeURIComponent('Здравствуйте! Подскажите, пожалуйста, условия размещения.\nДаты поездки: \nЧисло гостей: \nКатегория номера: ')],
  single:['Одноместный · от 18 м²','single-room.html'],double:['Двухместный · от 24 м²','double-room.html'],comfort:['Комфорт · от 28 м²','comfort-room.html'],
  rooms:['Смотреть номера','rooms.html'],book:['Проверить даты',BOOKING_URL], terms:['Условия','booking.html#booking-terms'],
@@ -231,7 +241,7 @@ function send(value){
      if(id==='book')link.addEventListener('click',e=>{date.min=hotelDate();if(!date.reportValidity()){e.preventDefault();return}update()})
      update()
    }
-   if(href.startsWith('https://yandex.ru/')){link.target='_blank';link.rel='noopener noreferrer'}
+   if(id==='taxiTo'||id==='taxiFrom'||href.startsWith('https://yandex.ru/')){link.target='_blank';link.rel='noopener noreferrer'}
    response.append(link)
  }
  field.value=''

@@ -90,3 +90,14 @@ test('selected tariff and local hints',()=>{
 test('standard no-show charge is limited to the first night',()=>{
  for(const q of ['Если не приеду?', 'Незаезд', 'Не смогу приехать'])assert.match(reply(q,{}).text,/При незаезде оплата за первые сутки не возвращается/)
 })
+
+test('reception and taxi directions',()=>{
+ for(const q of ['Где купить цветы?', 'Соедини с человеком','Ты не понял меня','Администратор','Сколько стоит массаж?', 'Сколько стоит аренда велосипеда?','У вас есть аптека?'])assert.ok(reply(q,{}).links.includes('call'),q)
+ for(const q of ['Яндекс Go','Хочу вызвать такси','из аэропорта до гостиницы','Как добраться от вокзала','Яндекс го до Артиллерийской 62','закажите машину'])assert.ok(reply(q,{}).links.includes('taxiTo'),q)
+ for(const q of ['Такси от гостиницы','Трансфер в аэропорт','Как добраться до вокзала?','Такси из отеля'])assert.equal(reply(q,{}).links[0],'taxiFrom',q)
+ const s={}
+ reply('Такси',s)
+ assert.equal(reply('а обратно?',s).links[0],'taxiFrom')
+ assert.equal(reply('а до гостиницы?',s).links[0],'taxiTo')
+ assert.ok(!reply('Отменить такси',s).links.includes('taxiTo'))
+})

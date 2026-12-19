@@ -328,6 +328,14 @@ function exerciseGuestJourney() {
     find('#chat-form').requestSubmit();
     return find('#messages').lastElementChild;
   };
+  const unknown=askGuest('Где купить цветы?');
+  check(unknown.querySelector('a[href="tel:+74012972377"]')?.textContent.includes('972-377'),'Missing direct reception number');
+  for(const [question,point,other] of [['Такси до гостиницы','end','start'],['Такси от гостиницы','start','end']]){
+    const taxiLink=askGuest(question).querySelector('a[href*="appmetrica.yandex.com"]');
+    const target=new URL(taxiLink.href);
+    check(target.searchParams.get(point+'-lat')==='54.7327003'&&target.searchParams.get(point+'-lon')==='20.5538006'&&!target.searchParams.has(other+'-lat'),'Taxi endpoints reversed');
+  }
+  askGuest('Сначала');
   check(askGuest('Где оставить багаж?').textContent.includes('первом этаже'), 'Luggage answer missing');
   check(askGuest('Нас двое на три ночи').textContent.replace(/\s/g,'').includes('8250'), 'Quote missing');
   const upgrade = askGuest('А повышенный комфорт?');
