@@ -323,7 +323,7 @@ function exerciseGuestJourney() {
   find('#chat-input').value='';
   find('#chat-input').dispatchEvent(new Event('input'));
   find('.quick button').click();
-  check(find('#messages').lastElementChild.textContent.includes('одноместный'), 'Concierge did not answer about rooms');
+  check(find('#messages .stay-fields input[type=date]'), 'Concierge did not answer about rooms');
   const hintInput = find('#chat-input');
   const previousAnswer = find('#messages').lastElementChild;
   hintInput.value = 'абитур';
@@ -343,7 +343,7 @@ function exerciseGuestJourney() {
   askGuest('Нас 20 человек');
   const party=askGuest('Студенты другого вуза с 5 по 8 июля');
   check(party.textContent.replace(/\s/g,'').includes('87000₽')&&party.querySelector('a[href^="tel:"]')&&!party.querySelector('a[href*="bookonline24"]'),'Group rate or handoff failed');
-  check(julyQuote.includes('5700₽')&&!julyQuote.includes('2750₽'),'Incorrect daily rate for July');
+  check(!julyQuote.includes('₽'),'Month alone produced a price');
   askGuest('Сначала');
   const unknown=askGuest('Сколько стоит аренда велосипеда?');
   check(unknown.textContent.includes('Этот вопрос лучше уточнить') && !unknown.textContent.includes('Завтрак'),'Unrelated answer');
@@ -355,17 +355,20 @@ function exerciseGuestJourney() {
   }
   askGuest('Сначала');
   check(askGuest('Где оставить багаж?').textContent.includes('первом этаже'), 'Luggage answer missing');
-  check(askGuest('Нас двое на три ночи').textContent.replace(/\s/g,'').includes('8250'), 'Quote missing');
+  const prompt=askGuest('Нас двое на три ночи');
+  const start=prompt.querySelector('input[type=date]');
+  check(start && !prompt.textContent.includes('₽'),'Date not requested');
+  start.value='2099-12-31';
+  prompt.querySelector('form').requestSubmit();
+  check(find('#messages').lastElementChild.textContent.replace(/\s/g,'').includes('5700₽×3=17100₽'),'Formula missing');
   check(find('.example-question').textContent.includes('парковкой'), 'No contextual example');
   const upgrade = askGuest('А повышенный комфорт?');
-  check(upgrade.textContent.replace(/\s/g,'').includes('10200'), 'Lost night count');
-  const start = upgrade.querySelector('input[type=date]');
-  start.value = '2099-12-31';
-  start.dispatchEvent(new Event('change'));
-  check(upgrade.textContent.replace(/\s/g,'').includes('21300'), 'Seasonal price did not update');
+  check(upgrade.textContent.replace(/\s/g,'').includes('21300'), 'Lost dates or nights');
   const checkLink = upgrade.querySelector('a[href*="bookonline24.ru"]');
   const params = new URL(checkLink.href).searchParams;
   check(params.get('adultsCount') === '2' && params.get('toDate') === '03.01.2100', 'Chat handoff lost guests or dates');
+  find('.chat-help').click();
+  check(find('#messages').lastElementChild.querySelector('a[href="tel:+74012972377"]'),'Help number missing');
   check(find('#chat').scrollWidth <= find('#chat').clientWidth, 'Chat overflows');
   askGuest('Сначала');
   check(!find('#messages').querySelector('.user'),'Previous conversation was not cleared');

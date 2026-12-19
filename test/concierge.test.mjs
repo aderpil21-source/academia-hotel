@@ -13,17 +13,19 @@ test('recommended actions stay useful',()=>{
  }
  assert.ok(seen.size>25)
 })
-test('follow up quotes and reset',()=>{
- const state={}
- const talk=q=>reply(q,state).text.replace(/\s/g,' ')
- assert.match(talk('Нас двое на три ночи'),/8 250/)
+test('ask before quoting, keep the stay and reset',()=>{
+ const s={}
+ const talk=q=>reply(q,s).text.replace(/\s/g,' ')
+ assert.match(talk('Нас двое на три ночи'),/дату заезда/)
+ assert.match(talk('5 февраля'),/8 250/)
  assert.match(talk('А повышенный комфорт?'),/10 200/)
  assert.match(talk('на 5 ночей'),/17 000/)
  talk('Сначала')
  talk('Номера')
  talk('2')
- assert.match(talk('3'),/8 250/)
- assert.match(talk('нас трое'),/доплат/)
+ talk('3')
+ assert.match(talk('5 февраля'),/8 250/)
+ assert.match(talk('нас трое'),/доп. местом/)
  assert.doesNotMatch(talk('повышенный комфорт'),/₽/)
  assert.doesNotMatch(talk('нас 5 человек'),/₽/)
 })
@@ -34,7 +36,7 @@ test('specific requests before generic keywords',()=>{
  ['есть ли номер для гостей с ОВЗ',/ограниченными/],['в номере нет горячей воды',/Позвоните/],
  ['нам нужен утюг',/Гладильные/],['кошку можно?',/питомцем/],['как добраться от вокзала',/Артиллерийская/],
  ['мы приедем ночью',/круглосуточно/],['где находится парковка',/парковка/],['едем с ребенком',/возраст/],
- ['где можно распечатать документы',/Печать/],['цена для студентов',/Специальные/],
+ ['где можно распечатать документы',/Печать/],['цена для студентов',/заезда/],
  ['где мой номер брони',/брон/],['есть wifi?',/бесплатный/]
  ]) assert.match(reply(q).text,expected,q)
 })
@@ -55,10 +57,10 @@ test('date ranges, week and distinct requests',()=>{
  assert.equal(state.nights,6)
  assert.match(result.text.replace(/\s/g,''),/34200/)
  assert.match(reply('с 31 по 32 мая',state).text,/Проверьте/)
- assert.match(reply('на двоих на неделю').text.replace(/\s/g,''),/19250/)
+ assert.match(reply('на двоих на неделю с 5 февраля').text.replace(/\s/g,''),/19250/)
  assert.match(reply('2 номера').text,/нескольких/)
  assert.match(reply('парковка и вай фай').text,/Wi-Fi/)
- assert.match(reply('с 20 по 23 декабря').text,/3 ночи/)
+ assert.match(reply('на двоих с 20 по 23 декабря').text,/3 ночи/)
 })
 
 import {calculate,season,rates} from '../assets/rates.mjs'
@@ -131,41 +133,38 @@ test('guest prices omit internal rate labels and use a daily parking charge',()=
 test('approved worksheet: every published daily amount, by plan, room and bed',()=>{
  const approved={"standard":{"single":[2550,3250,4800],"double":[2750,3850,5700],"comfort":[3400,4700,7100],"bed":[1400,1950,2850],"fold":[1200,1700,2500]},"base":{"single":[3100,4000,5900],"double":[3400,4800,7000],"comfort":[4150,5800,8700],"bed":[1700,2400,3500]},"sport20":{"single":[2050,2600,3840],"double":[2200,3050,4560],"comfort":[2750,3750,5680],"bed":[1150,1550,2280],"fold":[950,1350,2000]},"sport30":{"single":[1800,2250,3350],"double":[1950,2700,4000],"comfort":[2400,3300,5000],"bed":[980,1350,2000],"fold":[850,1200,1750]},"delegation":{"single":[1800,2250,3350],"double":[1960,2700,4000],"comfort":[2400,3300,5000],"bed":[980,1350,2000],"fold":[850,1200,1750]},"academic":{"single":[1250,1650,2400],"double":[1400,1950,2900],"comfort":[1700,2350,3550],"bed":[700,980,1450],"fold":[600,850,1250]},"federal":{"single":[2500,2500,2500],"double":[5000,5000,5000],"comfort":[5000,5000,5000],"bed":[2500,2500,2500]}}
  assert.deepEqual(rates,approved)
- const prompts={standard:'Стандартный тариф',base:'Основной тариф',sport20:'Спортивный-20',sport30:'Спортивный-30',delegation:'Делегация',academic:'Абитуриент РАНХиГС',federal:'Федеральный тариф'}
+
  for(const [plan,items] of Object.entries(approved)){
-   for(const [i,month] of ['феврале','марте','июле'].entries()){
-     const answer=reply(prompts[plan]+' в '+month,{}).text.replace(/\s/g,'')
-     assert.deepEqual([...answer.matchAll(/(\d+)₽/g)].map(m=>Number(m[1])),Object.values(items).map(a=>a[i]),plan+' '+month)
+   for(const [kind,values] of Object.entries(items)){
+     for(const [i,arrival] of ['2099-02-05','2099-03-05','2099-07-05'].entries()){
+       const bed=['fold','bed'].includes(kind)
+       const bill=calculate({arrival,plan,kind:bed?'double':kind,extra:bed?kind:null})
+       assert.equal(bed?bill.bed:bill.room,values[i])
+     }
    }
  }
 })
-test('month changes must not use an unrelated minimum',()=>{
+test('no wall of prices before the stay is known',()=>{
+ for(const q of ['Студенты','Сотрудник РАНХиГС','Я абитуриент','Номера','Двухместный в феврале','Основной тариф','Делегация','Все тарифы']){
+   const ans=reply(q,{})
+   assert.ok(ans.text.length<125,q)
+   assert.doesNotMatch(ans.text,/₽|января|июля|февраля/)
+ }
  const s={}
- const price=q=>reply(q,s).text.replace(/\s/g,'')
- assert.match(price('двухместный в июле'),/5700₽/)
- assert.doesNotMatch(price('а летом?'),/2750₽/)
- assert.match(price('а в январе?'),/5700₽.*2750₽/)
- assert.match(price('а в октябре?'),/5700₽.*3850₽/)
- assert.match(price('а в ноябре?'),/3850₽.*2750₽/)
- assert.match(price('а в декабре?'),/2750₽.*5700₽/)
- assert.match(price('с 23 по 26 декабря'),/14150₽/)
- assert.match(price('а в марте?'),/11550₽/)
+ reply('Двухместный в июле',s)
+ assert.deepEqual(reply('с 5 июля',s).fields,['nights'])
+ assert.match(reply('3',s).text.replace(/\s/g,''),/5700₽×3=17100₽/)
+ assert.deepEqual(reply('а в марте?',s).fields,['arrival'])
+})
+test('compare identical stays only and distinguish a higher price',()=>{
+ const s={}
+ const compact=q=>reply(q,s).text.replace(/\s/g,'')
+ assert.match(compact('Я студент другого вуза с 5 по 8 июля'),/4800₽×3=14400₽.*2400₽×3=7200₽.*выгода—7200₽/)
+ assert.match(compact('Основной тариф'),/Стандартныйдешевлена3300₽/)
+ assert.doesNotMatch(compact('Стандартный тариф'),/выгода/)
+ assert.deepEqual(reply('Нет моего варианта',s).links,['call'])
 })
 
-test('only explicit comparison shows seven prices, follow-ups keep dates and room',()=>{
- const s={}
- const quote=q=>[...reply(q,s).text.replace(/\s/g,'').matchAll(/(\d+)₽/g)].map(m=>Number(m[1]))
- assert.deepEqual(quote('Двухместный в феврале'),[2750])
- assert.deepEqual(quote('Еду поступать'),[1400])
- assert.deepEqual(quote('Сравни тарифы'),[2750,3400,2200,1950,1960,1400,5000])
- assert.deepEqual(quote('В июле на соревнования'),[4560,4000])
- assert.deepEqual(quote('30'),[4000])
- assert.deepEqual(quote('Основной тариф'),[7000])
- assert.deepEqual(quote('Двухместный стандарт'),[7000])
- assert.deepEqual(quote('Все тарифы'),[5700,7000,4560,4000,4000,2900,5000])
- assert.deepEqual(quote('Я подаю документы в РАНХиГС'),[2900])
- assert.deepEqual(quote('Стандартный тариф'),[5700])
-})
 test('conditional prices are not standard booking links',()=>{
  for(const q of ['Я студент другого вуза','Спортивная команда','Мы делегация','ФОИВ','Работаю в РАНХиГС'])assert.ok(!reply(q,{}).links.includes('book'),q)
  assert.match(reply('Спортивная команда 12 человек',{}).text,/не подходит/)
@@ -177,7 +176,7 @@ test('group size, dates, eligibility and booking handoff',()=>{
  const s={}
  const ask=q=>reply(q,s)
  assert.doesNotMatch(ask('20 человек').text,/₽/)
- assert.match(ask('Мы студенты').text,/даты/)
+ assert.match(ask('Мы студенты').text,/дату/)
  const students=ask('с 5 по 8 июля')
  assert.match(students.text.replace(/\s/g,''),/87000₽/)
  assert.deepEqual(students.links,['call'])
@@ -188,10 +187,21 @@ test('group size, dates, eligibility and booking handoff',()=>{
  const ordinary=ask('Обычные туристы')
  assert.match(ordinary.text.replace(/\s/g,''),/202500₽/)
  assert.deepEqual(ordinary.links,['groupBook'])
- assert.deepEqual(reply('Двухместный в июле',{}).links,['book'])
- assert.deepEqual(reply('Один абитуриент в июле',{}).links,['call'])
+ assert.deepEqual(reply('Двухместный с 5 июля на 2 ночи',{}).links,['book'])
+ assert.deepEqual(reply('Один абитуриент с 5 июля на 2 ночи',{}).links,['call'])
  assert.match(reply('20 абитуриентов с 23 по 26 декабря',{}).text.replace(/\s/g,''),/72000₽/)
- assert.match(reply('20 человек делегация на 3 ночи в июле',{}).text,/Июль/)
- assert.match(reply('20 студентов в апреле на 3 ночи',{}).text.replace(/\s/g,''),/58500₽/)
+ assert.match(reply('20 человек делегация на 3 ночи с 5 июля',{}).text,/Делегация/)
+ assert.match(reply('20 студентов с 5 апреля на 3 ночи',{}).text.replace(/\s/g,''),/58500₽/)
  assert.match(reply('20 спортсменов с 5 по 8 июля',{}).text.replace(/\s/g,''),/136800₽.*120000₽/)
+})
+
+test('a different group starts without previous dates or discounts',()=>{
+ const s={}
+ reply('20 студентов с 5 по 8 июля',s)
+ reply('Теперь другая группа',s)
+ assert.equal(s.plan,undefined)
+ assert.equal(s.arrival,undefined)
+ assert.equal(s.nights,undefined)
+ assert.equal(s.count,undefined)
+ assert.match(reply('Нас 25',s).text,/Кто едет/)
 })

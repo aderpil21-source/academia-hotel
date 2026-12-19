@@ -1,5 +1,5 @@
-import {reply,home,suggest} from './concierge.mjs?v=groups-1'
-import {priceText} from './rates.mjs?v=groups-1'
+import {reply,home,suggest} from './concierge.mjs?v=guide-1'
+import {departure,units} from './rates.mjs?v=guide-1'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];const menu=$('#menu');menu.onclick=()=>{const v=$('#nav').classList.toggle('open');menu.setAttribute('aria-expanded',v)};$$('#nav a').forEach(a=>a.onclick=()=>{$('#nav').classList.remove('open');menu.setAttribute('aria-expanded','false')});const d=$('#request'),a=$('#arrive'),b=$('#depart'),g=$('#guests');
@@ -108,6 +108,12 @@ const actions = {
 }
 const conversation = {}
 const messages = $('#messages'), quick = $('.chat .quick'), field = $('#chat-input')
+const helpButton=document.createElement('button')
+helpButton.type='button'
+helpButton.className='chat-help'
+helpButton.textContent='Не нашли ответ на вопрос?'
+helpButton.onclick=()=>send(helpButton.textContent)
+$('#chat-form').after(helpButton)
 function prompts(choices) {
  quick.replaceChildren()
  for (const label of new Set(choices===home ? home : [...choices,'Сначала'])) {
@@ -155,11 +161,18 @@ const starterQuestions=[
 ]
 let examplePage=0
 function showExamples(page=0){
- const {topic,kind,parking,nights}=conversation
+ const {topic,kind,parking,nights,step,count}=conversation
  const follow=topic==='room'&&kind
- const questions=conversation.group&&!conversation.plan?['Мы обычные туристы','Мы абитуриенты','Мы студенты другого вуза','Спортивная команда']:conversation.group&&!conversation.nights?['С 5 по 8 июля','На три ночи','С 10 по 15 августа','На неделю']:conversation.group?['По двое','По одному','Повышенный комфорт','Есть ли свободные номера?']:follow?[parking?'А без парковки?':'А с парковкой?',nights===5?'А на две ночи?':'А на пять ночей?',...starterQuestions.slice(2)]:starterQuestions
+ const hintsByStep={
+   arrival:['Завтра на две ночи','С 5 по 8 июля','Заезд сегодня','С 12 по 15 августа'],
+   nights:['На две ночи','На неделю','На три ночи','На одну ночь'],
+   count:['Нас двое','Я один','Нас трое','Нас 20 человек'],
+   purpose:['Мы обычные туристы','Мы абитуриенты','Мы студенты другого вуза','Спортивная команда'],
+   done:count>3?['По двое','По одному','Повышенный комфорт','Изменить даты']:[parking?'А без парковки?':'А с парковкой?',nights===5?'А на две ночи?':'А на пять ночей?','А для абитуриента?','Изменить даты']
+ }
+ const questions=topic==='room'&&hintsByStep[step]||starterQuestions
  examplePage=page%questions.length
- exampleTitle.textContent=follow?'Можно уточнить':'Попробуйте спросить'
+ exampleTitle.textContent=follow&&step==='done'?'Можно уточнить':'Попробуйте спросить'
  exampleButtons.forEach((b,i)=>b.textContent=questions[(examplePage+i)%questions.length])
  examples.hidden=!!field.value
 }
@@ -230,6 +243,47 @@ field.addEventListener('keydown',e=>{
  option.scrollIntoView({block:'nearest'})
 })
 
+function addStayFields(response,fields){
+ const form=document.createElement('form')
+ form.className='stay-fields'
+ const labels={arrival:'Дата заезда',nights:'Ночей',count:'Гостей'}
+ const inputs={}
+ for(const key of fields){
+   const label=document.createElement('label')
+   label.textContent=labels[key]
+   const input=document.createElement('input')
+   inputs[key]=input
+   input.name=key
+   input.required=true
+   if(key==='arrival'){
+     input.type='date'
+     input.min=hotelDate()
+   }else{
+     input.type='number'
+     input.inputMode='numeric'
+     input.min='1'
+     input.max=key==='nights'?'366':'999'
+     input.placeholder=key==='nights'?'3':'2'
+   }
+   label.append(input)
+   form.append(label)
+ }
+ const submit=document.createElement('button')
+ submit.type='submit'
+ submit.textContent='Продолжить'
+ form.append(submit)
+ form.onsubmit=event=>{
+   event.preventDefault()
+   if(inputs.arrival)inputs.arrival.min=hotelDate()
+   if(!form.reportValidity())return
+   const words=[]
+   if(inputs.arrival)words.push('С '+inputs.arrival.value.split('-').reverse().join('.'))
+   if(inputs.nights)words.push('на '+inputs.nights.value+' '+units(+inputs.nights.value))
+   if(inputs.count)words.push(inputs.count.value+' '+({one:'гость',few:'гостя'}[new Intl.PluralRules('ru').select(+inputs.count.value)]||'гостей'))
+   send(words.join(' '))
+ }
+ response.append(form)
+}
 function send(value){
  hideHints()
  const question=value.trim()
@@ -242,65 +296,51 @@ function send(value){
  }
  if(question==='Сначала')messages.replaceChildren()
  else bubble(question,true)
+ messages.querySelectorAll('.stay-fields').forEach(el=>el.remove())
  const response=bubble(result.text)
+ chat.classList.toggle('guiding',!!(result.fields||result.quote||conversation.topic==='help'||conversation.step==='purpose'))
+ if(result.fields)addStayFields(response,result.fields)
+ if(result.quote){
+   response.classList.add('stay-bill')
+   response.replaceChildren()
+   for(const line of result.text.split('\n')){
+     const row=document.createElement('div')
+     row.textContent=line
+     if(line.includes(' = ')||line.startsWith('Ваша выгода'))row.className='stay-total'
+     response.append(row)
+   }
+ }
  for(const id of result.links) {
    const [label,href]=actions[id]
    const link=document.createElement('a')
    link.textContent=label
    link.href=href
-   if(id==='groupBook'&&conversation.arrival){
+   if((id==='book'||id==='groupBook')&&result.quote){
      const url=new URL(BOOKING_URL)
-     const end=new Date(conversation.arrival+'T00:00:00Z')
-     end.setUTCDate(end.getUTCDate()+conversation.nights)
-     url.searchParams.set('fromDate',conversation.arrival.split('-').reverse().join('.'))
-     url.searchParams.set('toDate',end.toISOString().slice(0,10).split('-').reverse().join('.'))
+     const format=date=>date.split('-').reverse().join('.')
+     if(id==='book')url.searchParams.set('adultsCount',conversation.count)
+     url.searchParams.set('fromDate',format(conversation.arrival))
+     url.searchParams.set('toDate',format(departure(conversation)))
      link.href=url.href
-   }
-   if(id==='book'||(result.quote&&id==='call'&&!result.links.includes('book'))){
-     const snapshot={...conversation}
-     const priceNode=response.firstChild
-     const count=conversation.count|| (conversation.kind==='single'?1:0)
-     const nights=conversation.nights
-     const date=document.createElement('input')
-     date.type='date'
-     date.min=hotelDate()
-     date.value=conversation.arrival || ''
-     const label=document.createElement('label')
-     label.textContent='Дата заезда'
-     label.append(date)
-     response.append(label)
-     const update=()=>{
-       if(id!=='book')return
-       const url=new URL(BOOKING_URL)
-       if(count)url.searchParams.set('adultsCount',count)
-       if(date.value && date.validity.valid){
-         const end=new Date(date.value+'T00:00:00Z')
-         end.setUTCDate(end.getUTCDate()+(nights||1))
-         const until=end.toISOString().slice(0,10)
-         url.searchParams.set('fromDate',date.value.split('-').reverse().join('.'))
-         url.searchParams.set('toDate',until.split('-').reverse().join('.'))
-         link.textContent='Стандартный · проверить до '+url.searchParams.get('toDate')
-       }else link.textContent='Стандартный · выбрать даты'
-       link.href=url.href
-     }
-     date.onchange=()=>{
-       if(!date.validity.valid)return
-       snapshot.arrival=date.value
-       delete snapshot.seasonId;delete snapshot.month
-       if(result.quote)priceNode.textContent=priceText(snapshot)
-       if(response===messages.lastElementChild){conversation.arrival=date.value;delete conversation.seasonId;delete conversation.month}
-       update()
-     }
-     if(id==='book')link.addEventListener('click',e=>{date.min=hotelDate();if(!date.reportValidity()){e.preventDefault();return}update()})
-     update()
+     link.textContent='Продолжить бронирование'
    }
    if(id==='taxiTo'||id==='taxiFrom'||href.startsWith('https://yandex.ru/')){link.target='_blank';link.rel='noopener noreferrer'}
    response.append(link)
  }
+ if(result.detail){
+   const details=document.createElement('details')
+   const summary=document.createElement('summary')
+   summary.textContent='Как рассчитана стоимость'
+   details.append(summary,document.createTextNode(result.detail))
+   response.append(details)
+ }
  field.value=''
  showExamples()
  prompts(result.choices)
- if(fromButton)quick.querySelector('button')?.focus({preventScroll:true})
+ if(fromButton||result.fields||result.quote||conversation.topic==='help'){
+   response.tabIndex=-1
+   response.focus({preventScroll:true})
+ }
  messages.scrollTop=Math.min(messages.scrollHeight, response.getBoundingClientRect().top-messages.getBoundingClientRect().top+messages.scrollTop-6)
 }
 $('#chat-form').onsubmit=event=>{event.preventDefault();send(field.value)}
