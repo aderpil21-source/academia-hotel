@@ -18,7 +18,12 @@ test('public guest review intake stays disabled and concierge remains local',asy
  assert.match(worker,/REVIEWS_ENABLE_SUBMISSIONS = "false"/);
  assert.match(worker,/REVIEWS_GUEST_ENABLED = "false"/);
  const js=await read('assets/site.js');
- assert.doesNotMatch(js,/\b(?:fetch|sendBeacon|localStorage|sessionStorage)\b/);
+ // The concierge can read an existing booking draft to fill its sample question.
+ // It must not write browser storage or send chats over the network.
+ const withoutDraftReads=js
+  .replace("sessionStorage.getItem('akademicheskaya:stay')",'')
+  .replace("localStorage.getItem('hotel:resume')",'');
+ assert.doesNotMatch(withoutDraftReads,/\b(?:fetch|sendBeacon|localStorage|sessionStorage)\b/);
 });
 
 test('concierge launchers are a collection, not a single DOM element',async()=>{

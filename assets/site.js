@@ -1,7 +1,7 @@
 import {attachWeatherBadge} from './weather-badge.mjs?v=world-1'
 import {tr,international,page} from './locale.mjs'
 import {startGuestChat} from './international.mjs'
-import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=concierge-live-4'
+import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=greeting-hours-1'
 import {departure,units} from './rates.mjs?v=concierge-live-4'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 

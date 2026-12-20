@@ -26,7 +26,7 @@ export function greetingAt(instant=new Date()){
  const hour=localHour(instant)
  const date=hotelDate(instant)
  const day=Number(date.slice(8))+' '+months[Number(date.slice(5,7))-1]
- const greeting=hour<6||hour>=23?'Здравствуйте':hour<12?'Доброе утро':hour<18?'Добрый день':'Добрый вечер'
+ const greeting=hour<4||hour>=23?'Здравствуйте':hour<12?'Доброе утро':hour<17?'Добрый день':'Добрый вечер'
  return {date,day,greeting}
 }
 const monthWords=['январ','феврал','март','апрел','ма','июн','июл','август','сентябр','октябр','ноябр','декабр']

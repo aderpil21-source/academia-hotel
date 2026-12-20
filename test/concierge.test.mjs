@@ -279,7 +279,7 @@ test('retain confirmed category for dates only, ask again if party changes',()=>
 import {greetingAt,arrivalNotice,lateHour} from '../assets/concierge.mjs'
 import {menus} from '../assets/rates.mjs'
 test('greetings and dates follow the Kaliningrad clock including midnight',()=>{
- for(const [time,word] of [['03:59','Здравствуйте'],['04:00','Доброе утро'],['09:59','Доброе утро'],['10:00','Добрый день'],['15:59','Добрый день'],['16:00','Добрый вечер'],['20:59','Добрый вечер'],['21:00','Здравствуйте']]){
+ for(const [time,word] of [['01:59','Здравствуйте'],['02:00','Доброе утро'],['03:59','Доброе утро'],['09:59','Доброе утро'],['10:00','Добрый день'],['14:59','Добрый день'],['15:00','Добрый вечер'],['16:00','Добрый вечер'],['20:59','Добрый вечер'],['21:00','Здравствуйте']]){
    const g=greetingAt(new Date('2026-12-19T'+time+':00Z'))
    assert.equal(g.greeting,word)
    assert.equal(g.day,'19 декабря')
