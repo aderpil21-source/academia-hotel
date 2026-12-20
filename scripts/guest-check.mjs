@@ -8,7 +8,16 @@ async function get(url,request){
 export async function booking(request=fetch){
  const home=await get('https://ranepa-hotel.ru/',request)
  assert.equal(home.status,200)
- assert.ok((await home.text()).includes('href="'+HOTEL_PAGE+'"'),'Missing hotel reservation link')
+ const markup=await home.text()
+ if(markup.includes('data-flight="assets/flight.mp4"')){
+   assert.doesNotMatch(markup,/\bsrc="assets\/flight\.mp4"/,'Film must wait for interaction')
+   const response=await request('https://ranepa-hotel.ru/assets/flight.mp4',{method:'HEAD',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(12000)})
+   assert.equal(response.status,200,'Film missing')
+   assert.match(response.headers.get('content-type')||'',/^video\/mp4/i)
+   const size=Number(response.headers.get('content-length'))
+   if(size)assert.ok(size>100000&&size<=15000000,'Review film transfer size')
+ }
+ assert.ok(markup.includes('href="'+HOTEL_PAGE+'"'),'Missing hotel reservation link')
  const page=await get(HOTEL_PAGE,request)
  assert.equal(page.status,200,'Booking HTTP '+page.status)
  assert.match(page.headers.get('content-type')||'',/text\/html/i)
@@ -17,7 +26,7 @@ export async function booking(request=fetch){
  assert.doesNotMatch(html,/<title>[^<]*(?:404|not found|access denied|just a moment|ошибка)/i)
 }
 export async function privatePages(request=fetch){
- for(const path of ['/studio.html','/editor.html','/team','/control/news']){
+ for(const path of ['/studio.html','/editor.html','/team','/control/news','/control/studio']){
   const r=await get(studio+path,request)
   assert.ok([401,403].includes(r.status),path+' unexpected status '+r.status)
   assert.match(r.headers.get('cache-control')||'',/no-store/i,path)
