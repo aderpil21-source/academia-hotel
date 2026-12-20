@@ -64,6 +64,57 @@ function picker(i,f){
  const options=titles.map((title,j)=>'<option value="'+file(j,f)+'" lang="'+labels[j]+'"'+(j===i?' selected':'')+'>'+title+'</option>').join('')
  return '<label class="locale-picker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 9h18M3 15h18"/></svg><span aria-hidden="true">'+(i===4?'中文':langs[i].toUpperCase())+'</span><select aria-label="'+language[i]+'">'+options+'</select></label>'
 }
+// Match the search snippet, visible heading and next step on each localized page.
+const tripPages={
+ rooms:[
+  ['Номера и цены','Rooms and rates','Zimmer und Preise','Pokoje i ceny','房型与价格'],
+  ['Номера в Калининграде на одного, двоих и троих','Rooms for one to three guests in Kaliningrad','Zimmer für 1 bis 3 Gäste in Kaliningrad','Pokoje dla 1–3 osób w Kaliningradzie','加里宁格勒酒店客房，可住1至3人'],
+  ['Едете втроём? В двухместном номере категории «Стандарт» можно запросить дополнительную кровать. Уточните её стоимость и наличие перед бронированием.','Travelling as a party of three? An extra bed is available on request in a standard double or twin. Check availability and the extra charge before booking.','Zu dritt in Kaliningrad? Im Standard-Doppelzimmer ist auf Anfrage ein Zustellbett möglich. Bitte klären Sie Verfügbarkeit und Aufpreis vor der Buchung.','Podróżujecie we troje? W standardowym pokoju dwuosobowym można zamówić dostawkę. Przed rezerwacją zapytaj o dostępność i dopłatę.','三人同行可申请在标准双人房加床。预订前请向前台确认是否可加床及费用。'],
+  'double-room.html',49],
+ services:[
+  ['Парковка, кафе и услуги','Parking, dining and services','Parken, Café und Service','Parking, kawiarnia i usługi','停车、餐饮与服务'],
+  ['Гостиница с парковкой и кафе в Калининграде','Kaliningrad hotel with parking and breakfast options','Hotel mit Parkplatz und Frühstücksangebot in Kaliningrad','Hotel z parkingiem i śniadaniem w Kaliningradzie','加里宁格勒提供停车和早餐服务的酒店'],
+  ['Гостевая парковка стоит 300 ₽ в сутки. Наличие мест уточните на стойке. Завтрак в кафе с 08:00 до 10:00 оплачивается отдельно.','Guest parking costs 300 ₽ per day. Ask reception about spaces. Breakfast is served in the café from 08:00 to 10:00 for an extra charge.','Parken kostet 300 ₽ pro Tag. Freie Plätze erfragen Sie an der Rezeption. Frühstück gibt es im Café von 08:00 bis 10:00 Uhr gegen Aufpreis.','Parking kosztuje 300 ₽ za dobę. O wolne miejsca zapytaj w recepcji. Kawiarnia serwuje śniadania od 08:00 do 10:00 za dodatkową opłatą.','住客停车费为每天300卢布，车位请向前台确认。咖啡厅每天08:00至10:00供应早餐，费用另计。'],
+  'contacts.html',37],
+ offers:[
+  ['Тарифы для групп и командировок','Group and business stays','Gruppen- und Geschäftsreisen','Pobyty grupowe i służbowe','团体与商务住宿'],
+  ['Гостиница для групп и командировок в Калининграде','Group accommodation and business stays in Kaliningrad','Hotel für Gruppen und Geschäftsreisen in Kaliningrad','Noclegi dla grup i osób w podróży służbowej w Kaliningradzie','加里宁格勒团体住宿与商务出差酒店'],
+  ['Для спортивной команды или делегации сообщите даты и число гостей. Администратор подберёт номера и подтвердит условия тарифа.','For a sports team or delegation, tell reception your dates and group size. The hotel will help arrange rooms and confirm the rate conditions.','Für Sportteams und Delegationen benötigt die Rezeption Reisedaten und Gästezahl. Sie hilft bei der Zimmerwahl und bestätigt die Tarifbedingungen.','Drużyny sportowe i delegacje prosimy o podanie dat oraz liczby osób. Recepcja pomoże dobrać pokoje i potwierdzi warunki taryfy.','运动队或代表团请向前台提供入住和离店日期及人数，前台将协助安排客房并确认适用房价和条件。'],
+  'contacts.html',9],
+ guests:[
+  ['Заезд, выезд и проживание','Check-in, check-out and your stay','Anreise, Abreise und Aufenthalt','Zameldowanie i pobyt','入住与退房须知'],
+  ['Ранний заезд и поздний выезд в гостинице в Калининграде','Early check-in and late check-out in Kaliningrad','Früher Check-in und später Check-out in Kaliningrad','Wcześniejsze zameldowanie i późniejsze wymeldowanie w Kaliningradzie','加里宁格勒酒店提前入住和延迟退房须知'],
+  ['Заезд с 14:00, выезд до 12:00. Ранний заезд и поздний выезд согласуйте с администратором. Камера хранения работает круглосуточно.','Check in from 14:00 and check out by 12:00. Ask reception about early arrival or late departure. Luggage storage is open 24 hours.','Check-in ab 14 Uhr, Check-out bis 12 Uhr. Frühere Anreise oder spätere Abreise bitte vorab absprechen. Gepäckaufbewahrung rund um die Uhr.','Zameldowanie od 14:00, wymeldowanie do 12:00. Inne godziny uzgodnij z recepcją. Przechowalnia bagażu jest czynna całą dobę.','14:00起入住，12:00前退房。如需提前入住或延迟退房，请事先与前台确认。全天提供行李寄存服务。'],
+  'contacts.html',9]
+}
+function tripPage(html,id,i){
+ const [head,titles,copy,target,label]=tripPages[id]
+ const title=escape(titles[i]+' | '+(i?brand[i]:'Академическая'))
+ const intro=escape(copy[i])
+ const description=id==='rooms'?escape([
+  'Номера в Калининграде '+rows[46][i]+' за сутки. Сравните цены и фото. Для третьего гостя в двухместном номере можно запросить дополнительную кровать.',
+  'Rooms in Kaliningrad. '+rows[46][i]+' per night. Compare prices and photos. An extra bed for a third guest is available on request.',
+  'Zimmer in Kaliningrad. '+rows[46][i]+' pro Nacht. Preise und Fotos vergleichen. Zustellbett für eine dritte Person auf Anfrage.',
+  'Pokoje w Kaliningradzie. '+rows[46][i]+' za noc. Porównaj ceny i zdjęcia. Dostawka dla trzeciej osoby na życzenie.',
+  '加里宁格勒酒店客房每晚'+rows[46][i]+'。查看房价和照片。三人入住标准双人房可申请加床。'
+ ][i]):intro
+ const link='<a style="color:var(--navy);text-decoration:underline;text-underline-offset:3px" href="'+file(i,target)+'">'+escape(rows[label][i])+' →</a>'
+ const heading='<h1 style="color:var(--navy);font-size:clamp(28px,4vw,50px);line-height:1.12;letter-spacing:-.035em;margin:0 0 18px;font-weight:620;overflow-wrap:anywhere;text-wrap:balance">'+escape(head[i])+'</h1>'
+ html=html.replace(/<title>.*?<\/title>/,'<title>'+title+'</title>')
+  .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*"/g,(_,prefix)=>prefix+description+'"')
+  .replace(/(<meta property="og:title" content=")[^"]*"/g,(_,prefix)=>prefix+title+'"')
+  .replace(/<h2>[^<]+<\/h2>/,heading)
+ if(id==='guests'){
+   const qs=['Какой номер выбрать на троих?','Which room sleeps three?','Welches Zimmer eignet sich für drei Gäste?','Jaki pokój wybrać dla trzech osób?','三人同行适合哪种房型？']
+   const room='<details><summary>'+qs[i]+'</summary><p>'+escape(tripPages.rooms[2][i])+' '+linkToRoom(i)+'</p></details>'
+   return html.replace('</p></details>',' '+link+'</p></details>'+room)
+ }
+ return html.replace(/<p class="intro">([^<]*)<\/p>/,(_,old)=>'<p class="intro">'+(id==='rooms'?old+' ':'')+intro+' '+link+'</p>')
+}
+function linkToRoom(i){
+ return '<a href="'+file(i,'double-room.html')+'" style="text-decoration:underline">'+escape(rows[49][i])+' →</a>'
+}
+
 export async function localize(dir){
  const names=await readdir(dir)
  if(!names.includes('index.html')||!(await readFile(join(dir,'index.html'),'utf8')).includes('hotel-brand-wide.svg'))return
@@ -98,6 +149,7 @@ export async function localize(dir){
 
        if(f!=='feedback.html')extra.push('<url><loc>'+canonical+'</loc></url>')
      }
+     if(Object.hasOwn(tripPages,id))html=tripPage(html,id,i)
      const social=regions.filter((_,idx)=>idx!==i).map(region=>'<meta property="og:locale:alternate" content="'+region+'">').join('')
      const schema=id==='index'||id==='contacts'?hotelSchema(i):roomMeta[id]?roomSchema(i,id,f,src):''
      if(!html.includes('property="og:locale"'))html=html.replace('</head>','<meta property="og:locale" content="'+regions[i]+'"></head>')
