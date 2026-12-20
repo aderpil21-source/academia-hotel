@@ -36,16 +36,126 @@ export function startGuestChat(chat,actions){
      button.type='button';button.textContent=tr(topic[0])
      button.onclick=()=>send(tr(topic[0]),topic)
      quick.append(button)
+     if(topic===topics[2])for(const [,label] of roles){
+       const chip=document.createElement("button")
+       chip.type="button";chip.textContent=label;chip.onclick=()=>send(label,topic);quick.append(chip)
+     }
    }
    quick.scrollLeft=0
  }
- const guestCount=q=>Number(q.match(/(\d+)\s*(?:guests?|adults?|people|persons?|personen|gäste|osób|osoby|osoba|gości|doros|位|人)/i)?.[1])
+ const local=(...values)=>values[['en','de','pl','zh'].indexOf(locale)]
+ const roles=[
+  ['academic',tr('Абитуриенты'),/applicant|bewerb|kandydat|kandydac|申请人|报考|考生/i,local('Applying to the Western Branch of RANEPA','Bewerbung an der Westlichen Filiale der RANEPA','Kandydat do zachodniego oddziału RANEPA','报考 RANEPA 西部分校')],
+  ['academic',tr('Студенты'),/student|studenc|studierend|学生|大学生/i,local('Studying at a university other than RANEPA','Studium an einer anderen Hochschule als der RANEPA','Studia na uczelni innej niż RANEPA','就读于 RANEPA 以外的高校')],
+  ['academic',tr('Сотрудники'),/staff|employee|mitarbeit|pracown|员工|教职工/i,local('Full-time Western Branch staff without permanent residence in the Kaliningrad region','Vollzeitbeschäftigung an der Westlichen Filiale ohne ständigen Wohnsitz im Gebiet Kaliningrad','Pełny etat w zachodnim oddziale bez stałego miejsca zamieszkania w obwodzie królewieckim','西部分校全职员工，且在加里宁格勒州无常住地')],
+  ['sport',tr('Спортивные команды'),/sport|athlete|mannschaft|druż|zawodnik|运动|体育/i,local('Sports team with a request from a public authority or sports federation','Sportmannschaft mit Anfrage einer Behörde oder eines Sportverbands','Drużyna ze zgłoszeniem od organu władzy lub federacji sportowej','由政府部门或体育联合会提出申请的运动队')],
+  ['delegation',local('Delegations','Delegationen','Delegacje','代表团'),/delegat|delegac|代表团/i,local('10+ guests. RANEPA delegation or another delegation referred by a public authority','Ab 10 Gästen. RANEPA-Delegation oder andere Delegation auf Anfrage einer Behörde','Od 10 osób. Delegacja RANEPA lub inna na wniosek organu władzy','至少10人。RANEPA 代表团或由政府部门提出申请的其他代表团')],
+  ['federal',tr('Командировки'),/business|dienstreise|geschäftsreise|służbow|出差|公务/i,local('Official trip to the Kaliningrad region with a request from the employing federal executive authority','Dienstreise ins Gebiet Kaliningrad auf Antrag der beschäftigenden föderalen Exekutivbehörde','Podróż służbowa do obwodu królewieckiego na wniosek zatrudniającego federalnego organu wykonawczego','联邦行政机关工作人员赴加里宁格勒州出差，须由所在机关提出申请')]
+ ]
+ function locateRole(q){
+   const exact=roles.find(r=>q.toLowerCase()===r[1].toLowerCase())
+   if(exact)return [exact]
+   return roles.filter(r=>r[2].test(q.replaceAll('报考学生','报考')))
+ }
+ function specialQuote(answer,question){
+   const el=(tag,parent,label)=>{
+     const node=document.createElement(tag)
+     if(label)node.textContent=label
+     parent.append(node)
+     return node
+   }
+   const link=(parent,[label,url])=>{el('a',parent,label).href=url}
+   const known=locateRole(question)
+   answer.replaceChildren()
+   if(known.includes(roles[1])&&/ranepa|ранхигс|总统学院/i.test(question)){
+     el('p',answer,tr('Уточните у администратора. Стойка работает круглосуточно.'))
+     link(answer,phone);link(answer,email);return
+   }
+   const wrap=el('div',answer)
+   wrap.className='stay-fields special-quote'
+   wrap.style.cssText='display:grid;grid-template-columns:minmax(0,1fr);gap:8px'
+   const input=(key,type)=>{
+     const node=el(type==='select'?'select':'input',el('label',wrap,key))
+     if(type!=='select')node.type=type
+     node.required=true
+     node.style.cssText='display:block;width:100%;min-width:0;box-sizing:border-box;min-height:44px;font-size:16px;border:1px solid #c8cfdf;border-radius:9px;padding:6px;color:#29345b;background:#fff'
+     return node
+   }
+   const option=(node,value,label)=>{el('option',node,label).value=value}
+   const role=input(tr('Специальные тарифы'),'select')
+   option(role,'',local('Choose a category','Kategorie wählen','Wybierz kategorię','请选择类别'))
+   roles.forEach((r,i)=>option(role,String(i),r[1]))
+   if(known.length===1)role.value=String(roles.indexOf(known[0]))
+   const size=input(tr('Гости'),'number')
+   size.min=1;size.step=1
+   size.value=guestCount(question)||''
+   const rule=el('small',wrap)
+   const confirm=input(local('Do these conditions apply?','Treffen diese Bedingungen zu?','Czy spełniasz te warunki?','是否符合上述条件？'),'select')
+   option(confirm,'','…')
+   option(confirm,'yes',local('Yes','Ja','Tak','是'))
+   option(confirm,'no',local('No or unsure','Nein oder unsicher','Nie lub nie wiem','否或不确定'))
+   const a=input(tr('Заезд'),'date'),b=input(tr('Выезд'),'date')
+   const kind=input(tr('Номера'),'select')
+   option(kind,'','…')
+   const kinds={single:tr('Одноместный стандарт'),double:tr('Двухместный стандарт'),comfort:tr('Двухместный повышенного комфорта')}
+   for(const [key,name] of Object.entries(kinds))option(kind,key,name)
+   const go=el('button',wrap,tr('Посмотреть цены'))
+   go.type='button';go.style.cssText='background:#29345b;color:white;border:0;border-radius:9px;padding:12px;min-height:44px'
+   const result=el('div',answer)
+   result.setAttribute('aria-live','polite')
+   result.style.whiteSpace='pre-line'
+   const alternative=el('div',answer)
+   link(alternative,[tr('Тариф «Стандартный»'),page('rooms.html')])
+   link(answer,phone)
+   function update(event){
+     result.replaceChildren()
+     if(event?.target===role)confirm.value=''
+     a.min=hotelDate()
+     b.min=nextDate(a.value||a.min)
+     if(b.value<b.min)b.value=''
+     const selected=roles[role.value]
+     const small=selected?.[0]==='delegation'&&size.value&&+size.value<10
+     rule.textContent=selected?.[3]||''
+     confirm.parentElement.hidden=!selected||!!small
+     const ok=selected&&!small&&confirm.value==='yes'
+     for(const node of [a,b,kind])node.parentElement.hidden=!ok
+     go.hidden=!ok
+     alternative.hidden=!!selected&&!small&&confirm.value!=='no'
+     if(small)result.textContent=local('At least 10 guests required.','Mindestens 10 Gäste erforderlich.','Wymagane minimum 10 osób.','此价格至少需要10人。')
+   }
+   wrap.oninput=wrap.onchange=update
+   update()
+   go.onclick=()=>{
+     update()
+     if(go.hidden||![size,a,b,kind].every(n=>n.reportValidity()))return
+     const count=+size.value,nights=(Date.parse(b.value)-Date.parse(a.value))/86400000
+     if(nights>366){result.textContent=tr('Расчёт до 366 ночей');return}
+     if(!Number.isSafeInteger(count)||count>1000000){result.textContent=tr('Уточните у администратора. Стойка работает круглосуточно.');return}
+     const [plan,title]=roles[role.value]
+     const rooms=kind.value==='single'||count===1?[[count,kind.value]]:[[Math.floor(count/2),kind.value],[count%2,'single']].filter(([qty])=>qty)
+     const money=n=>n.toLocaleString(locale)+' ₽'
+     const sum=(p,opts)=>rooms.reduce((total,[qty,k])=>total+qty*calculate({plan:p,count,kind:k,...opts}).total,0)
+     const stay={arrival:a.value,nights}
+     const counts=calculate(stay).counts
+     const formula=p=>counts.flatMap((n,seasonId)=>n?[money(sum(p,{seasonId}))+' × '+n]:[]).join(' + ')+' = '+money(sum(p,stay))
+     const saving=sum('standard',stay)-sum(plan,stay)
+     const lines=[rooms.map(([qty,k])=>qty+' × '+kinds[k]).join(' + '),tr('Тариф «Стандартный»'),formula('standard'),title,formula(plan)]
+     if(saving>0)lines.push(local('You save','Sie sparen','Oszczędzasz','节省')+' '+money(saving))
+     if(saving<0)lines.push(tr('Тариф «Стандартный»')+' −'+money(-saving))
+     if(a.value===hotelDate()&&+new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kaliningrad',hour:'2-digit',hourCycle:'h23'}).format(new Date())>=21)lines.push(tr('Поздний заезд. Пожалуйста, сообщите администратору время прибытия.'))
+     lines.push(tr('Уточните у администратора. Стойка работает круглосуточно.'))
+     result.textContent=lines.join('\n')
+     alternative.hidden=saving>0
+     log.scrollTop+=result.getBoundingClientRect().top-log.getBoundingClientRect().top-10
+   }
+ }
+ const guestCount=q=>Number(q.match(/(\d+)\s*(?:students?|studierende|studentów|athletes?|applicants?|bewerber|zawodnik|kandydat|sportler|名|个|guests?|adults?|people|persons?|personen|gäste|osób|osoby|osoba|gości|doros|位|人)/i)?.[1])
  function intent(q){
    const exact=topics.find(t=>tr(t[0]).toLowerCase()===q.toLowerCase())
    if(exact)return exact
    const cancel=topics.find(t=>t[0]==='Отмена и изменение брони')
    if(cancel[1].test(q))return cancel
-   if(guestCount(q)>3&&!topics[1][1].test(q))return topics[2]
+   if((guestCount(q)>3||locateRole(q).length)&&!topics[1][1].test(q))return topics[2]
    if(/房价|预订|价格/.test(q)&&!topics[2][1].test(q))return topics[0]
    return topics.slice(1).find(t=>t[1].test(q))||((topics[0][1].test(q)||guestCount(q))?topics[0]:undefined)
  }
@@ -66,6 +176,7 @@ export function startGuestChat(chat,actions){
    answer.className='bubble arriving'
    const [, ,text,...links]=topic||[null,null,'Уточните у администратора. Стойка работает круглосуточно.',phone,email]
    answer.textContent=tr(text)
+   if(topic===topics[2]){links.length=0;specialQuote(answer,question)}
    if(topic===topics[0]){
      const stay=document.createElement('form')
      stay.className='stay-fields'
@@ -155,7 +266,7 @@ export function startGuestChat(chat,actions){
    note.textContent=tr('Не указывайте личные данные и номер брони.');welcome.append(note)
    log.replaceChildren(welcome);field.value='';prompts(topics)
  }
- function refreshToday(){for(const stay of log.querySelectorAll('form.stay-fields'))if(stay.querySelector('input').min!==hotelDate())stay.onchange()}
+ function refreshToday(){for(const wrap of log.querySelectorAll('.special-quote'))if(wrap.querySelector('input[type=date]').min!==hotelDate())wrap.onchange();for(const stay of log.querySelectorAll('form.stay-fields'))if(stay.querySelector('input').min!==hotelDate())stay.onchange()}
  field.oninput=()=>{const found=match(field.value.trim());prompts(found.length?found:topics)}
  form.onsubmit=e=>{e.preventDefault();const q=field.value.trim();send(q,intent(q))}
  reset.onclick=greet;help.onclick=()=>send(help.textContent)
