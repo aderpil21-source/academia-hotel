@@ -17,7 +17,13 @@ export const names={
  Студент:'Тариф для студентов',Абитуриент:'Тариф для абитуриентов',Сотрудник:'Тариф для сотрудников'
 }
 export const menus=[names.Абитуриент,names.Студент,names.Сотрудник,names.delegation,athletics,names.federal,names.standard,names.base,'Для турагентств']
-const sport='Для команд от 15 человек по обращению органа власти или спортивной федерации.'
+const sport='Для спортивных команд по обращению органа власти или спортивной федерации.'
+// Resolve from the current party size on every quote, even after a guest edits the trip.
+export function pricePlan(plan,count){
+ if(plan!=='sport')return plan
+ if(!Number.isInteger(count)||count<1)return null
+ return count<15?'sport20':'sport30'
+}
 export const rules={
  standard:'',base:'Цена при бронировании через сторонний сервис.',
  sport,sport20:sport,sport30:sport,
@@ -33,8 +39,8 @@ export function season(iso){
  if(md>='12-24'||md<='01-10'||(md>='05-01'&&md<='10-15'))return 2
  return md<'03-01'||md>='11-16'?0:1
 }
-export function calculate({arrival,nights=1,plan='standard',kind='double',extra,parking,early,late,seasonId}){
- const row=rates[plan]
+export function calculate({arrival,nights=1,plan='standard',kind='double',extra,parking,early,late,seasonId,count}){
+ const row=rates[pricePlan(plan,count)]
  if(!row?.[kind]||!Number.isInteger(nights)||nights<1||nights>366)return null
  if(extra&&(kind!=='double'||!row[extra]))return null
  const counts=[0,0,0]
@@ -127,14 +133,8 @@ export function receipt(s){
    details.push(label+'\n'+bill.detail)
  }
  add(names.standard,standard)
- if(key==='sport'){
-   const low=invoice(s,'sport30',rooms),high=invoice(s,'sport20',rooms)
-   const range=(a,b)=>'от '+money(a)+' до '+money(b)
-   lines.push(athletics+'\n'+range(low.total,high.total))
-   lines.push('Ваша выгода · '+range(standard.total-high.total,standard.total-low.total))
-   details.push(athletics+'\nОт '+money(low.total)+'\n'+low.detail+'\nДо '+money(high.total)+'\n'+high.detail)
- }else if(key&&key!=='standard'){
-   const bill=invoice(s,s.plan,rooms)
+ if(key&&key!=='standard'){
+   const bill=invoice(s,pricePlan(s.plan,s.count),rooms)
    add(names[key],bill)
    const saved=standard.total-bill.total
    lines.push(saved>0?'Ваша выгода — '+money(saved):saved<0?'Стандартный дешевле на '+money(-saved):'Стоимость одинакова')
@@ -144,7 +144,7 @@ export function receipt(s){
  else if(s.early||s.late)lines.push('Доплата 50% за каждую услугу включена. По согласованию.')
  if(s.extra)lines.push('Дополнительное место по запросу.')
  if(s.plan&&s.plan!=='standard'){
-   lines.push(key==='sport'?'Точную стоимость и наличие мест подтвердит администратор.':'Наличие и условия уточните у администратора.')
+   lines.push('Наличие и условия уточните у администратора.')
    details.push(rules[key])
  }
  return {text:lines.join('\n'),detail:details.join('\n\n'),total:standard.total}

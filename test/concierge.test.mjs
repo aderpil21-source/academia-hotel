@@ -168,7 +168,7 @@ test('compare identical stays only and distinguish a higher price',()=>{
 
 test('conditional prices are not standard booking links',()=>{
  for(const q of ['Я студент другого вуза','Спортивная команда','Мы делегация','ФОИВ','Работаю в РАНХиГС'])assert.ok(!reply(q,{}).links.includes('book'),q)
- assert.match(reply('Спортивная команда 12 человек',{}).text,/не подходит/)
+ assert.match(reply('Спортивная команда 12 человек',{}).text,/федерации/)
  assert.match(reply('Делегация 9 человек',{}).text,/не подходит/)
  assert.match(reply('Я студент РАНХиГС',{}).text,/администратор/i)
 })
@@ -195,7 +195,7 @@ test('group size, dates, eligibility and booking handoff',()=>{
  assert.match(confirmed('20 абитуриентов с 23 по 26 декабря','Едем как абитуриенты').text.replace(/\s/g,''),/72000₽/)
  assert.match(confirmed('20 человек делегация на 3 ночи с 5 июля').text,/для делегаций/)
  assert.match(confirmed('20 студентов с 5 апреля на 3 ночи','Едем как студенты').text.replace(/\s/g,''),/58500₽/)
- assert.match(confirmed('20 спортсменов с 5 по 8 июля').text.replace(/\s/g,''),/от120000₽до136800₽.*от34200₽до51000₽/)
+ assert.match(confirmed('20 спортсменов с 5 по 8 июля').text.replace(/\s/g,''),/4000₽×10×3=120000₽.*выгода—51000₽/)
 })
 
 test('a different group starts without previous dates or discounts',()=>{
@@ -343,7 +343,7 @@ test('applicant tariff asks for date and room, never extends a discount to accom
  assert.doesNotMatch(mixed.text,/₽/)
 })
 test('party limits lead to two actions, exact limits allow eligibility questions',()=>{
- for(const [tariff,min] of [['Тариф для делегаций',10],['Тариф для спортивных команд',15]]){
+ for(const [tariff,min] of [['Тариф для делегаций',10]]){
    for(const count of [1,min-1,min]){
      const s={}
      reply(tariff,s)
@@ -399,13 +399,13 @@ test('each guest sees only their own academic role and relevant terms',()=>{
    assert.deepEqual(bill.links,['call'])
  }
 })
-test('team price range uses both approved rates and never displays internal tariff codes',()=>{
+test('team quote shows one approved price and never displays internal tariff codes',()=>{
  const s={}
  for(const q of ['Тариф для спортивных команд','20','Да','с 5 июля 2099 на три ночи'])reply(q,s)
  const bill=reply('По двое',s)
  assert.deepEqual(bill.links,['call'])
- assert.match(bill.text.replace(/\s/g,''),/от120000₽до136800₽/)
- assert.match(bill.detail.replace(/\s/g,''),/10×4000₽×3=120000₽.*10×4560₽×3=136800₽/)
+ assert.match(bill.text.replace(/\s/g,''),/4000₽×10×3=120000₽/)
+ assert.match(bill.detail.replace(/\s/g,''),/10×4000₽×3=120000₽/)
  const labels=[...home,...menus,...bill.choices,bill.detail,bill.text,...['спорт','команд','студ','сотр'].flatMap(q=>suggest(q))]
  assert.doesNotMatch(labels.join(' '),/спортивный[- ]?(20|30)|командировочный[- ]федеральный|федеральный тариф|основной тариф/i)
 })
@@ -435,4 +435,40 @@ test('ordinary business trips stay on the standard tariff',()=>{
  assert.deepEqual(bill.links,['book'])
  assert.doesNotMatch(bill.text,/для командировок/)
  assert.match(reply('Тариф для спорт команд',{}).text,/в команде/)
+})
+
+test('team price changes at exactly 15 people, including after edits in either direction',()=>{
+ const s={}
+ reply('Тариф для спортивных команд',s)
+ for(const [count,total,savings] of [[14,63840,15960],[15,62700,26700],[16,64000,27200],[12,54720,13680]]){
+   if(count===15)assert.match(reply('Изменить число гостей',s).text,/в команде/)
+   const check=reply(count<16&&count!==12?String(count):'Теперь нас '+count,s)
+   assert.match(check.text,/федерации/)
+   reply('Да',s)
+   if(count===14)reply('С 5 июля 2099 на две ночи',s)
+   const bill=reply('По двое',s)
+   assert.equal(s.count,count)
+   const compact=bill.text.replace(/\s/g,'')
+   assert.ok(compact.includes('='+total+'₽Вашавыгода—'+savings+'₽'),compact)
+   assert.doesNotMatch(bill.text+bill.detail,/от 15|от [0-9].* до [0-9]|спортивный[- ]?[23]0/i)
+   assert.deepEqual(bill.links,['call'])
+   if(count===15)assert.match(bill.detail.replace(/\s/g,''),/7×4000₽×2=56000₽.*1×3350₽×2=6700₽/)
+ }
+})
+test('all room prices, extra beds and dates use actual team size, independent of room count',()=>{
+ assert.equal(calculate({plan:'sport',kind:'double'}),null)
+ for(const count of [3,8,14,15,16,23,30]){
+   for(const kind of ['single','double','comfort']){
+     for(const extra of kind==='double'?[undefined,'bed','fold']:[undefined]){
+       for(const arrival of ['2099-01-10','2099-02-28','2099-04-30','2099-10-15','2099-11-15','2099-12-23']){
+         const stay={arrival,kind,extra,nights:3,count}
+         assert.deepEqual(calculate({...stay,plan:'sport'}),calculate({...stay,plan:count<15?'sport20':'sport30'}))
+       }
+     }
+   }
+ }
+ const small=confirmed('Спортивная команда 14 человек с 23 по 25 декабря')
+ assert.match(small.text.replace(/\s/g,''),/2200₽×7×1\+4560₽×7×1=47320₽/)
+ const large=confirmed('15 спортсменов с 23 по 25 декабря')
+ assert.match(large.text.replace(/\s/g,''),/15450₽×1\+31350₽×1=46800₽/)
 })

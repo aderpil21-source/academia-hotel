@@ -1,6 +1,6 @@
 import {attachWeatherBadge} from './weather-badge.mjs?v=concierge-live-2'
-import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=concierge-live-3'
-import {departure,units} from './rates.mjs?v=concierge-live-2'
+import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=concierge-live-4'
+import {departure,units} from './rates.mjs?v=concierge-live-4'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];const menu=$('#menu');menu.onclick=()=>{const v=$('#nav').classList.toggle('open');menu.setAttribute('aria-expanded',v)};$$('#nav a').forEach(a=>a.onclick=()=>{$('#nav').classList.remove('open');menu.setAttribute('aria-expanded','false')});const d=$('#request'),a=$('#arrive'),b=$('#depart'),g=$('#guests');
@@ -513,7 +513,7 @@ function send(value){
      const row=document.createElement('div')
      row.textContent=line
      if(result.notice&&line.startsWith(result.notice))row.className='arrival-note'
-     if(line.includes(' = ')||line.startsWith('Ваша выгода')||line.startsWith('от '))row.className='stay-total'
+     if(line.includes(' = ')||line.startsWith('Ваша выгода'))row.className='stay-total'
      response.append(row)
    }
  }

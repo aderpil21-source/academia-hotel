@@ -1,4 +1,4 @@
-import {identify,receipt,rates,menus,names} from './rates.mjs?v=concierge-live-2'
+import {identify,receipt,rates,menus,names,pricePlan} from './rates.mjs?v=concierge-live-4'
 import {hotelDate, nextDate} from './booking-dates.mjs'
 
 const months='января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ')
@@ -141,7 +141,7 @@ const groupWord=/групп[ауыойе]|коллектив|команд(?:а|�
 function qualify(q,s,plan,previousCount){
  const isGroup=s.count>3||s.groupIntent||(!s.count&&s.question&&s.question!=='eligibility')
  const changed=previousCount&&s.count&&s.count!==previousCount
- if(changed&&s.guided&&s.verified){
+ if(changed&&(s.guided||s.plan==='sport')&&s.verified){
    s.candidate=s.plan
    if(s.academicLabel)s.role=s.academicLabel
    s.question='eligibility'
@@ -198,7 +198,7 @@ function countQuestion(state,say){
  const who=({Абитуриент:'абитуриентов',Студент:'студентов',Сотрудник:'сотрудников'})[role]||'гостей'
  const team=plan?.startsWith('sport')
  const text=team?'Сколько человек в команде?':plan==='delegation'?'Сколько человек в делегации?':'Сколько '+who+' приедет?'
- const choices=team?['15 человек','20 человек','30 человек']:plan==='delegation'?['10 человек','15 человек','20 человек']:['Один гость','Нас двое','Нас трое','4 гостя']
+ const choices=team?['8 человек','12 человек','15 человек','20 человек']:plan==='delegation'?['10 человек','15 человек','20 человек']:['Один гость','Нас двое','Нас трое','4 гостя']
  state.step='count'
  return {...say(text,[],choices,'room'),fields:['count']}
 }
@@ -207,7 +207,7 @@ function roomQuestion(state,say){
  state.step='roomType'
  const choices=n===1?['Одноместный','Двухместный','Повышенный комфорт']:
    n===2?['Двухместный','Повышенный комфорт','По одному']:
-   n===3?['Двухместный + одноместный','По одному','Дополнительная кровать',...(rates[state.plan||'standard']?.fold?['Раскладная кровать']:[])]:
+   n===3?['Двухместный + одноместный','По одному','Дополнительная кровать',...(rates[pricePlan(state.plan||'standard',n)]?.fold?['Раскладная кровать']:[])]:
    ['По двое','По одному','Повышенный комфорт']
  const note=n>3&&n%2?' При размещении по двое для одного гостя добавлю одноместный номер.':''
  const text=n<3?'Какой номер вам подойдёт?':n===3?'Как разместить троих гостей? Кровать можно добавить в двухместный номер.':'Как разместить группу?'+note
@@ -268,7 +268,9 @@ function quote(q,state,say,ask){
  else if(month||dates?.error||/изменить даты/.test(q)){delete s.arrival;s.month=month}
  if(/изменить даты/.test(q)){delete s.nights;delete s.requestedTime}
  if(arrivalTime(q))s.requestedTime=arrivalTime(q)
- if(/изменить число гостей/.test(q)){if(!s.guided&&s.count>3)clearCategory(s)
+ if(/изменить число гостей/.test(q)){
+   if(s.plan==='sport')s.guided=true
+   if(!s.guided&&s.count>3)clearCategory(s)
    if(s.guided&&s.verified){
      s.candidate=s.plan;s.role=s.academicLabel;s.question='eligibility'
      delete s.plan;delete s.academicLabel;delete s.verified
@@ -292,7 +294,8 @@ function quote(q,state,say,ask){
  const save=()=>{for(const key of Object.keys(state))if(!(key in s))delete state[key];Object.assign(state,s)}
  const special=s.plan&&s.plan!=='standard'
  const proposed=s.candidate||s.plan
- const min=proposed==='delegation'?10:proposed?.startsWith('sport')?15:0
+ const min=proposed==='delegation'?10:0
+ if(proposed==='sport'&&!s.count)s.guided=true
  if(s.guided&&!s.count&&!s.question?.match(/^(purpose|collective|affiliation)$/)){
    save()
    return countQuestion(state,say)
@@ -303,7 +306,7 @@ function quote(q,state,say,ask){
    delete s.groupIntent
    s.step='minimum'
    save()
-   const text='Этот тариф не подходит. '+(min===10?'Для делегации нужно от 10 гостей.':'Для спортивной команды нужно от 15 гостей.')
+   const text='Этот тариф не подходит. Для делегации нужно от 10 гостей.'
    const notice=arrivalNotice(s.arrival,s.requestedTime)
    return {...say(text+(notice?'\n'+notice:''),[s.count>3?'groupBook':'book','call'],[],'help'),fallback:true,notice}
  }
@@ -312,7 +315,7 @@ function quote(q,state,say,ask){
    if(/^(?:наличие мест|свободные места|есть ли места|забронировать|продолжить бронирование)[ !?]*$/.test(input))return categoryHelp(state,say)
    return guideGroup(state,say)
  }
- if(s.extra==='fold'&&!rates[s.plan||'standard']?.fold&&s.plan!=='sport')return say('Для этого тарифа указана только обычная дополнительная кровать.',['call'],['Обычная кровать'])
+ if(s.extra==='fold'&&!rates[pricePlan(s.plan||'standard',s.count)]?.fold)return say('Для этого тарифа указана только обычная дополнительная кровать.',['call'],['Обычная кровать'])
  if(!s.split&&(s.count===3&&s.kind!=='double'||s.count===2&&s.kind==='single'))
    return say('Для такого размещения выберите двухместный стандарт.',[],['Двухместный стандарт','Изменить число гостей'],'room')
  if(/^(?:а )?(?:есть ли места|есть места|есть ли свободные номера|наличие мест|свободные места|забронировать|продолжить бронирование)[ !?]*$/.test(q)&&special)return handoff(say,'Наличие номеров по этому тарифу уточните у администратора.')

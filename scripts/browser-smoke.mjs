@@ -397,6 +397,17 @@ async function exerciseGuestJourney() {
   const academic=select('Двухместный');
   check(academic.textContent.includes('для абитуриентов')&&academic.querySelector('a[href^="tel:"]')&&!academic.querySelector('a[href*="bookonline24"]'),'Wrong applicant handoff');
   askGuest('Сначала');
+  select('Тариф для спортивных команд');
+  for(const [size,total] of [[14,63840],[15,62700]]){
+    if(size===15)select('Изменить число гостей');
+    check(askGuest(String(size)).textContent.includes('федерации'),'Team was refused or not verified');
+    select('Да');
+    if(size===14)askGuest('С 5 июля 2099 на две ночи');
+    const team=select('По двое');
+    const quote=team.textContent.replace(/\s/g,'');
+    check(quote.includes('='+total+'₽')&&!/Спортивный[- ]?[23]0/.test(quote)&&team.querySelector('a[href^="tel:"]'),'Wrong sports quote at '+size);
+  }
+  askGuest('Сначала');
   select('Тариф для делегаций');
   const tooSmall=askGuest('9');
   check(tooSmall.textContent.includes('10')&&tooSmall.querySelector('a[href^="tel:"]')&&tooSmall.querySelector('a[href*="bookonline24"]'),'Small group fallback missing');
