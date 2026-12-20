@@ -1,5 +1,5 @@
 import {attachWeatherBadge} from './weather-badge.mjs?v=concierge-live-2'
-import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=concierge-live-2'
+import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=concierge-live-3'
 import {departure,units} from './rates.mjs?v=concierge-live-2'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 

@@ -409,3 +409,30 @@ test('team price range uses both approved rates and never displays internal tari
  const labels=[...home,...menus,...bill.choices,bill.detail,bill.text,...['спорт','команд','студ','сотр'].flatMap(q=>suggest(q))]
  assert.doesNotMatch(labels.join(' '),/спортивный[- ]?(20|30)|командировочный[- ]федеральный|федеральный тариф|основной тариф/i)
 })
+
+test('academy affiliation alone does not determine the purpose of travel',()=>{
+ for(const q of ['Я из РАНХиГС','Я от РАНХиГС','Мы из Президентской академии']){
+   const s={}
+   const options=reply(q,s)
+   assert.ok(options.choices.includes('Я студент РАНХиГС'))
+   assert.deepEqual(reply('Я студент РАНХиГС',s).links,['call'])
+ }
+ for(const q of ['Я сотрудница РАНХиГС','Я сотрудник РАНХиГС','Я сотрудница']){
+   const s={}
+   assert.match(reply(q,s).text,/полную ставку/)
+   assert.equal(s.role,'Сотрудник')
+   assert.equal(s.count,1)
+ }
+})
+
+test('ordinary business trips stay on the standard tariff',()=>{
+ const s={}
+ reply('Тариф для командировок',s)
+ assert.ok(reply('1',s).choices.includes('Обычная командировка'))
+ reply('Обычная командировка',s)
+ reply('с 5 июля 2099 на три ночи',s)
+ const bill=reply('Одноместный',s)
+ assert.deepEqual(bill.links,['book'])
+ assert.doesNotMatch(bill.text,/для командировок/)
+ assert.match(reply('Тариф для спорт команд',{}).text,/в команде/)
+})

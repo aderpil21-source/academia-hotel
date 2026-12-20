@@ -91,12 +91,14 @@ const amounts = {один:1,одну:1,одна:1,два:2,две:2,три:3,ч�
 export function normalize(raw){
  return raw.toLowerCase().replaceAll('ё','е').replace(/(\d)\s*[-–—]\s*(?=\d)/g,'$1 по ').replace(/[-‑–—]/g,' ').replace(/\s+/g,' ').trim()
  .replace(/абитур[ие]ент|абитуриэнт|абитурент/g,'абитуриент').replace(/студентческ|студенчиск/g,'студенческ').replace(/парковкк|парковк|парковочн|парковкаа|порковк/g,'парковк')
+ .replace(/комманд/g,'команд').replace(/спорт ?команд/g,'спортивных команд')
+ .replace(/сотрудниц(?:ами|ам|ей|а|ы|е|у)?(?=$|[^а-я])/g,'сотрудник').replace(/студентк(?:ами|ам|ой|а|и|е|у)?(?=$|[^а-я])/g,'студент')
  .replace(/двух мест|двухмесн|двумест|2 мест/g,'двухмест').replace(/одномесн|одно мест|1 мест/g,'одномест').replace(/тариф[ф]+/g,'тариф').replace(/раскладушк/g,'раскладн')
 }
 const groupChoices=['Делегация','Спортивная команда','Коллектив','Обычные туристы','Учёба или работа','Не уверен']
 const academicRoles={Студент:'Едем как студенты',Абитуриент:'Едем как абитуриенты',Сотрудник:'Сотрудники РАНХиГС'}
 const checks={
- Студент:'Все студенты учатся в РАНХиГС или в других вузах?',
+ Студент:'Где учатся студенты вашей группы? В РАНХиГС или в других вузах?',
  Абитуриент:'Все гости поступают в Западный филиал РАНХиГС?',
  Сотрудник:'Все гости работают в Западном филиале на полную ставку и не живут постоянно в Калининградской области?',
  delegation:'Это делегация РАНХиГС или есть обращение от органа власти?',
@@ -124,7 +126,8 @@ function guideGroup(s,say){
  }
  let [prompt,buttons]=screens[s.question]
  if(s.question==='eligibility'&&!s.groupIntent&&!(s.count>1))prompt=prompt.replace(checks.Студент, 'Вы учитесь в РАНХиГС или в другом вузе?').replace('Все едут','Вы едете').replace('Все гости поступают','Вы поступаете').replace('Все гости работают','Вы работаете').replace('не живут','не живёте')
- if(s.question==='eligibility'&&gate==='Студент')buttons=['РАНХиГС','Другой вуз','Смешанная группа','Не уверен']
+ if(s.question==='eligibility'&&gate==='Студент')buttons=['РАНХиГС','Другой вуз',...(s.count>1||s.groupIntent?['Смешанная группа']:[]),'Не уверен']
+ if(s.question==='eligibility'&&gate==='federal')buttons=['Да','Обычная командировка','Выбрать категорию','Не уверен']
  s.step='purpose'
  return {...say(prompt,[],buttons,'room'),category:true}
 }
@@ -177,7 +180,7 @@ function qualify(q,s,plan,previousCount){
  if(isGroup&&!byMenu&&role&&!explicitRole&&!alreadyAsked){
    s.role=role;s.question='purpose';return
  }
- const unclear=plan==='federal'||role==='Студент'&&!/друг(?:ого|их) вуз/.test(q)||role==='Сотрудник'||role==='Абитуриент'&&!/западн/.test(q)
+ const unclear=plan==='federal'||plan==='sport'||plan==='delegation'||role==='Студент'&&!/друг(?:ого|их) вуз/.test(q)||role==='Сотрудник'||role==='Абитуриент'&&!/западн/.test(q)
  if((isGroup||unclear||s.guided)&&plan!=='standard'&&plan!=='base'){
    s.candidate=plan
    if(role)s.role=role
@@ -360,6 +363,9 @@ export function reply(raw, state = {}) {
  }
  const studying=state.role==='Студент'||state.academicLabel==='Студент'
  const academy=/ранх|президентск[а-я]* академ|западн[а-я]* филиал/.test(q)&&!/не (?:в |из )?ранх|друг[а-я]* вуз/.test(q)
+ if(!studying&&!state.role&&!state.academicLabel&&/^(?:(?:я|мы) )?(?:(?:из|от|в) )?(?:ранх(?:игс|а)?|президентской академии|западного филиала)[.!? ]*$/.test(q)){
+   return say('Как связана ваша поездка с РАНХиГС?',[],['Я студент РАНХиГС','Я абитуриент','Я сотрудник РАНХиГС','Мы делегация','Другой вариант'])
+ }
  if(academy&&(/студен[тч]|учусь|учимся|обучаюсь/.test(q)||studying)&&!/делегац|спортив|соревнован|сотрудник|абитур|не студент/.test(q)){
    clearCategory(state)
    state.studentReferral=true
@@ -367,6 +373,7 @@ export function reply(raw, state = {}) {
    delete state.step
    return handoff(say,'Администратор подскажет стоимость для студентов РАНХиГС и проверит свободные номера на ваши даты.')
  }
+ if(q==='другой вариант')return handoff(say)
  if(studying&&state.question==='eligibility'&&/^(да|нет)[.! ]*$/.test(q))return guideGroup(state,say)
  if(state.studentReferral&&!identify(q,state)&&/ноч|суток|сегодня|завтра|\d|цен|стои|брон|места|номер/.test(q)&&!/такси|парков/.test(q))return handoff(say,'Назовите администратору даты поездки. Он уточнит стоимость для студентов РАНХиГС.')
  const tariffButton=menus.some(label=>normalize(label)===q)||/^(?:цена для абитуриента ранхигс|тариф для студента другого вуза|тариф для абитуриента|тариф абитуриент|тариф для студентов|тариф для сотрудников ранхигс)$/.test(q)

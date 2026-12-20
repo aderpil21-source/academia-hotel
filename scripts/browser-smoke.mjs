@@ -98,6 +98,7 @@ try {
   await openPage('/index.html', '#book');
   for (const width of [1024, 1280, 1440]) {
     await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+    await command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:width===1024?'reduce':'no-preference'}]})
     const desktop = await command('Runtime.evaluate', {
       expression: '(' + exerciseDesktopLayout.toString() + ')(' + width + ')',
       awaitPromise: true,
