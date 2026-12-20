@@ -6,7 +6,7 @@ const t=Date.parse('2026-12-19T21:00:00Z')
 const hour=3600000
 const weather={point,issued:t-hour,hours:[[t,-1.7,'lightsnow'],[t+hour,0.2,'clearsky_night']]}
 test('Kaliningrad hour boundary and signed degrees',()=>{
- assert.deepEqual(atHour(weather,t+hour-1),{icon:'snow',degrees:'−2 °C',label:'Небольшой снег',start:'23:00',end:'00:00',issued:t-hour})
+ assert.deepEqual(atHour(weather,t+hour-1),{icon:'snow',degrees:'−2 °C',label:'Небольшой снег',issued:t-hour})
  assert.equal(atHour(weather,t+hour).icon,'moon')
  assert.equal(atHour(weather,t+hour).degrees,'0 °C')
  assert.equal(atHour(weather,t+2*hour),null)

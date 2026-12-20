@@ -1,7 +1,6 @@
 // Forecast for the hotel, independent of the visitor's location and time zone.
 export const point='54.7327,20.5538'
 const hour=3600000
-export const clock=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kaliningrad',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
 export function condition(symbol){
  if(typeof symbol!=='string')return null
  const [name,phase]=symbol.split('_')
@@ -25,5 +24,5 @@ export function atHour(data,now=Date.now()){
  if(!sky)return null
  const integer=Math.round(row[1])
  const degrees=(integer>0?'+':integer<0?'−':'')+Math.abs(integer)+' °C'
- return {icon:sky[0],label:sky[1],degrees,start:clock.format(t),end:clock.format(t+hour),issued:data.issued}
+ return {icon:sky[0],label:sky[1],degrees,issued:data.issued}
 }

@@ -95,6 +95,16 @@ try {
   }
   console.log('Mobile layout results:', JSON.stringify(layoutIssues));
   assert.equal(layoutIssues.length, 0, 'Horizontal overflow or unexpected mobile viewport');
+  for(const width of [320,360,375,390,430,768,1024,1440]){
+    await command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<900})
+    await openPage('/index.html','#chat-input')
+    const report=await command('Runtime.evaluate',{
+      expression:'('+exerciseWeatherHeader.toString()+')('+width+')',
+      awaitPromise:true,returnByValue:true
+    })
+    assert.ok(!report.exceptionDetails,report.exceptionDetails?.exception?.description)
+    console.log(report.result.value)
+  }
   await openPage('/index.html', '#book');
   for (const width of [1024, 1280, 1440]) {
     await command('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -492,4 +502,54 @@ async function exerciseDesktopLayout(width) {
   chat.querySelector('.chat-reset').click()
   chat.querySelector('#chatclose').click()
   return 'Desktop chat, layout and three starting prices passed at ' + width + 'px';
+}
+
+async function exerciseWeatherHeader(width){
+  const check=(ok,message)=>{if(!ok)throw Error(message+' at '+width+'px')}
+  const find=s=>document.querySelector(s)
+  const head=find('.chat-head'), badge=head.querySelector('.chat-temperature')
+  const hour=3600000, start=Math.floor(Date.now()/hour)*hour
+  const originalFetch=window.fetch, originalClock=Date.now
+  let now=start+hour-100,requests=0
+  Date.now=()=>now
+  window.fetch=(url,options)=>{
+    if(!String(url).endsWith('/assets/hotel-weather.json'))return originalFetch(url,options)
+    check(new URL(url).origin===location.origin,'External weather request')
+    requests++
+    return Promise.resolve(new Response(JSON.stringify({point:'54.7327,20.5538',issued:start,
+      hours:[[start,-18.2,'partlycloudy_day'],[start+hour,3.2,'rain']]})))
+  }
+  const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  function validate(expected){
+    check(!badge.hidden&&badge.textContent===expected&&badge.querySelector('svg path'),'Missing icon or wrong temperature')
+    check(!head.querySelector('summary,details,aside,a')&&!badge.hasAttribute('title')&&badge.tabIndex<0&&getComputedStyle(badge).pointerEvents==='none','Interactive weather')
+    check(!/Прогноз|[0-9]:[0-9]/.test(head.innerText+' '+badge.getAttribute('aria-label')),'Forecast time shown')
+    const visible=[...head.children].filter(e=>e.getBoundingClientRect().width)
+    let right=head.getBoundingClientRect().left
+    for(const element of visible){
+      const box=element.getBoundingClientRect()
+      check(box.left>=right-.5&&box.right<=head.getBoundingClientRect().right+.5&&element.scrollWidth<=element.clientWidth+1,'Header overlap or clipping: '+element.tagName+' '+element.className)
+      right=box.right
+    }
+    check(head.scrollWidth<=head.clientWidth+1,'Header overflow')
+    const title=head.querySelector('strong')
+    check(title.getBoundingClientRect().right<=badge.getBoundingClientRect().left&&title.scrollWidth<=title.clientWidth+1,'Title overlaps temperature')
+  }
+  try{
+    find('.chat-launch').click()
+    await frame()
+    validate('−18 °C')
+    find('#chat-input').value='Я студент'
+    find('#chat-form').requestSubmit()
+    await frame()
+    validate('−18 °C')
+    check(requests===1,'Redundant weather request')
+    now=start+hour
+    document.dispatchEvent(new Event('visibilitychange'))
+    await frame()
+    validate('+3 °C')
+    check(requests===2,'Hourly refresh missing')
+    find('#chatclose').click()
+  }finally{window.fetch=originalFetch;Date.now=originalClock}
+  return 'Hourly weather and header passed at '+width+'px'
 }

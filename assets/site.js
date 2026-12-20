@@ -1,4 +1,4 @@
-import {attachWeatherBadge} from './weather-badge.mjs?v=concierge-live-2'
+import {attachWeatherBadge} from './weather-badge.mjs?v=hourly-1'
 import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=concierge-live-4'
 import {departure,units} from './rates.mjs?v=concierge-live-4'
 import { hotelDate, nextDate } from './booking-dates.mjs';
@@ -95,11 +95,11 @@ function toggleChat(open) {
   if (open) {
     if(chat.classList.contains('intro'))greet()
     else refreshToday()
-    refreshWeather()
     const control=matchMedia('(pointer:coarse), (max-width:640px)').matches?$('#chatclose'):$('#chat-input')
     control.focus({preventScroll:true})
   }
   else chatOpener?.focus();
+  refreshWeather()
 }
 chatLaunchers.forEach(button => button.onclick = () => {
   if (chat.hidden) {
@@ -357,8 +357,9 @@ function refreshToday(){
  if(!chat.hidden&&chat.classList.contains('intro'))welcomeDate()
  for(const input of messages.querySelectorAll('input[type=date]'))input.min=hotelDate()
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshToday();refreshWeather()}})
-setInterval(()=>{if(!document.hidden&&!chat.hidden){refreshToday();refreshWeather()}},60000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshToday();refreshWeather()})
+window.addEventListener('pageshow',refreshWeather)
+setInterval(()=>{if(!document.hidden&&!chat.hidden)refreshToday()},60000)
 function bubble(text,user=false) {
  const el=document.createElement('div')
  el.className=user?'bubble user':'bubble'
