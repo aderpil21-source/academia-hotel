@@ -1,3 +1,4 @@
+import {weekend} from './weekend.mjs'
 import {rates} from '../assets/rates.mjs'
 import {publicReviewsAsset} from './public-reviews-asset.mjs'
 import {readdir,readFile,writeFile} from 'node:fs/promises'
@@ -283,5 +284,6 @@ export async function localize(dir){
    const map=await readFile(join(dir,'sitemap.xml'),'utf8')
    await writeFile(join(dir,'sitemap.xml'),map.replace('</urlset>',extra.join('\n')+'\n</urlset>'))
  }
+ if(['index','guests','rooms','contacts','services','offers'].every(id=>files.has(id+'.html'))&&names.includes('sitemap.xml'))await weekend(dir,{file,langs,brand,settings,pageHeading})
  console.log('Hotel languages:',files.size,'pages in',langs.join(', '))
 }
