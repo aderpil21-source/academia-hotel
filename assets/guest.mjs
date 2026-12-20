@@ -213,7 +213,8 @@ if(cards.length){
      const label=tr([ '1 гость','3 гостя','2 гостя'][i])
      element(row,'span','≥ '+[18,24,28][i]+' m² · '+label)
      const ok=count<=[1,3,2][i]
-     const total=ok?calculate({arrival:stay?.from,seasonId:0,nights,kind:k,extra:count===3?'bed':undefined}):null
+     const rate=seasonId=>calculate({arrival:stay?.from,seasonId,nights,kind:k,extra:count===3?'bed':undefined})
+     const total=!ok?null:stay?rate():[0,1,2].map(rate).filter(Boolean).sort((a,b)=>a.total-b.total)[0]
      element(row,'strong',!ok?tr('Выберите другую категорию для такого числа гостей'):!total?tr('Расчёт до 366 ночей'):(stay?'':say('от ','From ','Ab ','Od ','起价 '))+money(total.total))
      if(ok&&count===3)element(row,'small',tr('Дополнительная кровать по запросу'))
      const b=element(row,'button',favourites.includes(k)?'♥ '+savedLabel:'♡ '+saveLabel,'trip-heart')

@@ -54,6 +54,13 @@ await pruneGallery(output)
     }
     await publish(output);
   }
+  if(newsroom && (await readdir(join(output,'assets'))).includes('studio.json')){
+    const response=await fetch('https://academia-hotel-studio.aderpil21.workers.dev/published-design',{redirect:'error',signal:AbortSignal.timeout(12000)})
+    if(!response.ok)throw Error('Design snapshot unavailable: '+response.status)
+    const config=await response.json()
+    if(!config?.pages||!config.theme)throw Error('Invalid design snapshot')
+    await writeFile(join(output,'assets/studio.json'),JSON.stringify(config))
+  }
   if ((await readdir(output)).includes("index.html") && (await readdir(join(output,"assets"))).includes("studio.json")) await buildDesign(output);
   await localize(output)
   console.log('Public site built with same-origin review snapshot');
