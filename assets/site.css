@@ -345,3 +345,7 @@ dialog:has(#arrival-note){max-height:calc(100dvh - 24px);overflow:auto;padding:2
 dialog:has(#arrival-note) .btn{white-space:normal;line-height:1.35}
 
 @media(max-width:375px){.chat .prompt-nav button.prompt-dot{min-width:24px}.chat .prompt-nav button:not(.prompt-dot){width:38px}}
+
+.chat-head .chat-weather[hidden]{display:none}
+.chat-head .chat-weather{display:inline-flex;align-items:center;margin-top:3px;padding:1px 5px;border:1px solid #ffffff36;border-radius:20px;color:#f4f6fb;font:600 11px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;text-decoration:none}
+.chat-head .chat-weather:hover,.chat-head .chat-weather:focus-visible{border-color:#f4f6fb}

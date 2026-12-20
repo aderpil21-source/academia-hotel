@@ -1,3 +1,4 @@
+import {attachWeatherBadge} from './weather-badge.mjs?v=concierge-stay-1'
 import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=hotel-sky-1'
 import {departure,units} from './rates.mjs?v=hotel-sky-1'
 import { hotelDate, nextDate } from './booking-dates.mjs';
@@ -84,6 +85,7 @@ if (book && a && b && g) {
 }
 const requestClose = d?.querySelector('.close');
 if (requestClose) requestClose.onclick=()=>d.close();const chat = $('#chat');
+const refreshWeather = attachWeatherBadge(chat)
 const chatLaunchers = $$('[data-chat]');
 const welcome = chat?.querySelector('.messages .bubble');
 let chatOpener;
@@ -93,6 +95,7 @@ function toggleChat(open) {
   if (open) {
     if(chat.classList.contains('intro'))greet()
     else refreshToday()
+    refreshWeather()
     const control=matchMedia('(pointer:coarse), (max-width:640px)').matches?$('#chatclose'):$('#chat-input')
     control.focus({preventScroll:true})
   }
@@ -322,7 +325,7 @@ function welcomeDate(){
  const example=welcome.querySelector('.example-question')
  const line=welcome.querySelector('.greeting')
  if(!line)return
- line.textContent=greeting+'! Когда вас ждать в «Академической»?'
+ line.textContent=greeting+'! На какие даты нужен номер в гостинице «Академическая»?'
  welcome.querySelector('.open-calendar').textContent='Сегодня, '+day+' · Выбрать дату'
  example.textContent='Номер на двоих с '+day+' на три ночи'
  example.setAttribute('aria-label','Вставить пример. '+example.textContent)
@@ -352,8 +355,8 @@ function refreshToday(){
  if(!chat.hidden&&chat.classList.contains('intro'))welcomeDate()
  for(const input of messages.querySelectorAll('input[type=date]'))input.min=hotelDate()
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshToday()})
-setInterval(()=>{if(!document.hidden&&!chat.hidden)refreshToday()},60000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshToday();refreshWeather()}})
+setInterval(()=>{if(!document.hidden&&!chat.hidden){refreshToday();refreshWeather()}},60000)
 function bubble(text,user=false) {
  const el=document.createElement('div')
  el.className=user?'bubble user':'bubble'
