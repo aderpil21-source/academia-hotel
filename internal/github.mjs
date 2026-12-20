@@ -104,6 +104,7 @@ export default {async fetch(req,env){
  if(p==='/published-design'&&req.method==='GET')return newsroom(p)
  const write=['/control/news','/control/studio'].includes(p)&&req.method==='PUT'
  const account=['/newsroom','/team/create','/team/factor','/team/revoke','/team/approve'].includes(p)
+ if(write&&p==='/control/studio'&&req.headers.get('X-Studio-Action')!=='publish')return page(403)
  if(write||account){
  if(req.headers.get('Origin')!==origin||req.method!==(write?'PUT':'POST'))return page(403)
  if(!req.headers.has('Content-Length')||Number(req.headers.get('Content-Length'))>(write?1300000:1024))return page(413)

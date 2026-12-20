@@ -244,7 +244,7 @@ $('confirm').onclick=async()=>{
   if(f.manual){result.textContent='Ожидает подтверждения в GitHub';return review('studio',outgoing)}
   let binary=''
   for(const byte of new TextEncoder().encode(json(outgoing)))binary+=String.fromCharCode(byte)
-  await request(api,{method:'PUT',body:json({message:'Publish hotel studio changes',sha:f.sha,branch:'main',content:btoa(binary)})})
+  await request(api,{method:'PUT',headers:{'Content-Type':'application/json','X-Studio-Action':'publish'},body:json({message:'Publish hotel studio changes',sha:f.sha,branch:'main',content:btoa(binary)})})
   base=outgoing;remember();$('confirm').dispatchEvent(new Event('studioSaved'));result.textContent='Сохранено. Правки появятся после следующей успешной сборки сайта.'
  }catch(e){result.textContent=e.message;$('confirm').disabled=false}finally{$('cancel').disabled=false}
 }
