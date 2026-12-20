@@ -16,6 +16,25 @@ test('all hotel pages keep the selected language, canonical URLs, accessible lab
  const files=new Set(await readdir(dir))
  const map=await readFile(join(dir,'sitemap.xml'),'utf8')
  for(const row of dictionary)assert.ok(row.length===5&&row.every(s=>typeof s==='string'&&s.trim()))
+ const urls=[...map.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1])
+ assert.equal(new Set(urls).size,urls.length)
+ for(const link of urls){
+   const f=new URL(link).pathname.slice(1)||'index.html'
+   const html=await readFile(join(dir,f),'utf8')
+   assert.equal(html.match(/rel="canonical"/g)?.length,1,f)
+   assert.ok(html.includes('rel="canonical" href="'+link+'"'),f)
+   assert.equal(html.match(/name="description"/g)?.length,1,f)
+   assert.equal(html.match(/<title>/g)?.length,1,f)
+   assert.doesNotMatch(html,/name="robots" content="[^"]*noindex/,f)
+   const translations=[...html.matchAll(/rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g)]
+   assert.deepEqual(translations.map(m=>m[1]),['ru','en','de','pl','zh-Hans','x-default'],f)
+   for(const [,,href] of translations)assert.ok(urls.includes(href),href)
+   if(f.endsWith('index.html')){
+     const schema=JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1])
+     assert.equal(schema['@type'],'Hotel')
+     assert.equal(schema.url,link)
+   }
+ }
  for(const lang of ['en','pl','de','zh']){
    const pages=[...files].filter(f=>f.startsWith(lang+'-'))
    assert.ok(pages.length>=15,lang)

@@ -11,7 +11,32 @@ const info={index:14,rooms:29,'single-room':45,'double-room':50,'comfort-room':5
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const file=(i,f)=>i?langs[i]+'-'+f:f
 const url=(i,f)=>'https://ranepa-hotel.ru/'+(!i&&f==='index.html'?'':file(i,f))
-const runtime=[2,10,15,16,17,18,19,20,21,23,30,37,44,49,53,58,59,65,75,79,81,83,95,96,98,99,104,109,113,114,117,118,124,127,141,143,147,149,151,153,155,221,225,229,230,232,235,237,243,254,257,260,265,321,324,329,330,331,332,351,352,353,354,355,356,357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386]
+const runtime=[2,10,15,16,17,18,19,20,21,23,30,37,44,49,53,58,59,65,75,79,81,83,95,96,98,99,104,109,113,114,117,118,124,127,141,143,147,149,151,153,155,221,225,229,230,232,235,237,243,254,257,260,265,321,323,324,329,330,331,332,351,352,353,354,355,356,357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386]
+const brand=['Гостиница «Академическая»','Hotel Akademicheskaya','Hotel Akademicheskaya','Hotel Akademicheskaya','学府酒店 Akademicheskaya']
+const landing=['','Hotel Akademicheskaya in Kaliningrad | Rooms and rates','Hotel Akademicheskaya in Kaliningrad | Zimmer und Preise','Hotel Akademicheskaya w Kaliningradzie | Pokoje i ceny','加里宁格勒学府酒店 Akademicheskaya | 房型与价格']
+const geo=['',' in Kaliningrad',' in Kaliningrad',' w Kaliningradzie','']
+const roomMeta={'single-room':[43,46],'double-room':[48,51],'comfort-room':[52,55]}
+function searchCopy(id,i){
+ const parts=roomMeta[id]
+ const suffix=parts?' · '+parts.map(n=>rows[n][i]).join(' · ')+' '+rows[47][i]:''
+ const lead=rows[info[id]][i]
+ if(parts)return rows[section[id]][i]+suffix+'. '+lead
+ if(id==='index')return rows[254][i]+'. '+lead
+ if(id==='contacts')return lead+' · +7 (4012) 972-377 · '+rows[255][i]
+ if(id==='booking')return lead+' '+rows[329][i]+' '+rows[331][i]+' · '+rows[332][i]
+ if(id==='rooms')return rows[28][i]+' · '+rows[46][i]+' '+rows[47][i]+'. '+lead
+ if(id==='services')return lead+' '+rows[110][i]
+ if(id==='guests')return rows[221][i]+' '+rows[113][i]
+ return lead
+}
+function hotelSchema(i){
+ const hotel={'@context':'https://schema.org','@type':'Hotel','@id':'https://ranepa-hotel.ru/#hotel',
+  name:brand[i],alternateName:brand[0],url:url(i,'index.html'),image:'https://ranepa-hotel.ru/assets/hotel-hero.webp',
+  telephone:'+74012972377',email:'khotel-zf@ranepa.ru',numberOfRooms:69,checkinTime:'14:00',checkoutTime:'12:00',
+  address:{'@type':'PostalAddress',streetAddress:rows[35][i],addressLocality:rows[78][i],addressCountry:'RU'},
+  geo:{'@type':'GeoCoordinates',latitude:54.7327003,longitude:20.5538006}}
+ return '<script type="application/ld+json">'+JSON.stringify(hotel)+'</script>'
+}
 const dictionary=new Map(rows.map(r=>[r[0],r]))
 function translate(input,i){
  const key=input.trim().replace(/ →$/,'')
@@ -38,8 +63,9 @@ export async function localize(dir){
        const copy=Object.fromEntries(runtime.map(n=>[rows[n][0],rows[n][i]]))
        const article=id.startsWith('news-')
        const title=article?translate(src.match(/<h1[^>]*>([^<]+)/)?.[1]||'Новости',i):rows[section[id]][i]
-       const description=article?translate(src.match(/<p class="intro">([^<]+)/)?.[1]||'Новости',i):rows[info[id]][i]
-       const pageTitle=title+(id==='index'?'':' | '+rows[82][i])
+       const description=article?translate(src.match(/<p class="intro">([^<]+)/)?.[1]||'Новости',i):searchCopy(id,i)
+       const local=!article&&!['privacy','feedback','news','about'].includes(id)
+       const pageTitle=id==='index'?landing[i]:(i===4&&local?'加里宁格勒':'')+title+(local?geo[i]:'')+' | '+brand[i]
        const canonical=url(i,f)
        html=html.replace(/<html\b[^>]*>/,'<html lang="'+labels[i]+'" data-reviews-mode="snapshot">')
           .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g,'')
@@ -55,7 +81,10 @@ export async function localize(dir){
 
        if(f!=='feedback.html')extra.push('<url><loc>'+canonical+'</loc></url>')
      }
-     html=html.replace('</head>',alternates+(html.includes('assets/guest.css')?'':'<link rel="stylesheet" href="assets/guest.css?v=world-2">')+'<script type="module" src="assets/guest.mjs?v=world-1"></script></head>')
+     const social=regions.filter((_,idx)=>idx!==i).map(region=>'<meta property="og:locale:alternate" content="'+region+'">').join('')
+     const schema=id==='index'||id==='contacts'?hotelSchema(i):''
+     if(!html.includes('property="og:locale"'))html=html.replace('</head>','<meta property="og:locale" content="'+regions[i]+'"></head>')
+     html=html.replace('</head>',alternates+schema+social+(html.includes('assets/guest.css')?'':'<link rel="stylesheet" href="assets/guest.css?v=world-2">')+'<script type="module" src="assets/guest.mjs?v=world-1"></script></head>')
      .replace('assets/site.js?v=hourly-1','assets/site.js?v=world-1').replace('assets/reviews.js?v=caption-13','assets/reviews.js?v=world-1')
      if(i&&html.includes('id="review-list"'))html=html.replace(/<div [^>]*id="review-list"/,tag=>'<p class="muted">'+rows[363][i]+'</p>'+tag)
      if(f==='feedback.html')html=html.replace('<main>','<main>'+picker(i,f))
