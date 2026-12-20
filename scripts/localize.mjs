@@ -30,6 +30,22 @@ function searchCopy(id,i){
  if(id==='guests')return rows[221][i]+' '+rows[113][i]
  return lead
 }
+function roomSchema(i,id,f,src){
+ const [area,capacity]={'single-room':[18,1],'double-room':[24,3],'comfort-room':[28,2]}[id]
+ const name=rows[section[id]][i],canonical=url(i,f)
+ const image=src.match(/<img src="(assets\/room-[\w.-]+)"/)?.[1]
+ const hotel={'@type':'Hotel','@id':'https://ranepa-hotel.ru/#hotel',name:brand[i],url:url(i,'index.html')}
+ const room={'@type':'HotelRoom','@id':url(0,f)+'#room',name,url:canonical,
+   description:rows[info[id]][i],containedInPlace:hotel,
+   image:image?new URL(image,canonical).href:undefined,
+   floorSize:{'@type':'QuantitativeValue',minValue:area,unitCode:'MTK'},
+   occupancy:{'@type':'QuantitativeValue',maxValue:capacity,minValue:1}}
+ const trail=[[brand[i],'index.html'],[rows[section.rooms][i],'rooms.html'],[name,f]]
+ const crumbs={'@type':'BreadcrumbList',itemListElement:trail.map(([label,path],idx)=>({
+   '@type':'ListItem',position:idx+1,name:label,item:url(i,path)
+ }))}
+ return '<script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org','@graph':[room,crumbs]}).replaceAll('<','\\u003c')+'</script>'
+}
 function hotelSchema(i){
  const hotel={'@context':'https://schema.org','@type':'Hotel','@id':'https://ranepa-hotel.ru/#hotel',
   name:brand[i],alternateName:brand[0],url:url(i,'index.html'),image:'https://ranepa-hotel.ru/assets/hotel-hero.webp',
@@ -83,7 +99,7 @@ export async function localize(dir){
        if(f!=='feedback.html')extra.push('<url><loc>'+canonical+'</loc></url>')
      }
      const social=regions.filter((_,idx)=>idx!==i).map(region=>'<meta property="og:locale:alternate" content="'+region+'">').join('')
-     const schema=id==='index'||id==='contacts'?hotelSchema(i):''
+     const schema=id==='index'||id==='contacts'?hotelSchema(i):roomMeta[id]?roomSchema(i,id,f,src):''
      if(!html.includes('property="og:locale"'))html=html.replace('</head>','<meta property="og:locale" content="'+regions[i]+'"></head>')
      html=html.replace('</head>',alternates+schema+social+(html.includes('assets/guest.css')?'':'<link rel="stylesheet" href="assets/guest.css?v=world-2">')+'<script type="module" src="assets/guest.mjs?v=world-1"></script></head>')
      .replace('assets/site.js?v=hourly-1','assets/site.js?v=world-1')
