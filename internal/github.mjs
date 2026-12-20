@@ -101,7 +101,8 @@ export default {async fetch(req,env){
  const newsroom=(path,editor='',body)=>env.SESSIONS.get(env.SESSIONS.idFromName('newsroom-v1')).fetch(origin+path,{method:body===undefined?'GET':req.method,redirect:'manual',headers:{'X-Desk':'1','X-Device':req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-news-device=([a-f0-9]{48})(?:;|$)/)?.[1]||'','X-Editor':editor,'Content-Type':req.headers.get('Content-Type')||''},body})
  if(p==='/feed'&&req.method==='GET')return newsroom('/feed')
  if(p==='/newsroom'&&req.method==='GET')return login()
- const write=p==='/control/news'&&req.method==='PUT'
+ if(p==='/published-design'&&req.method==='GET')return newsroom(p)
+ const write=['/control/news','/control/studio'].includes(p)&&req.method==='PUT'
  const account=['/newsroom','/team/create','/team/factor','/team/revoke','/team/approve'].includes(p)
  if(write||account){
  if(req.headers.get('Origin')!==origin||req.method!==(write?'PUT':'POST'))return page(403)
@@ -162,18 +163,12 @@ export default {async fetch(req,env){
  }
  if(post||check.status!==204)return check
  if(p==='/team/export.js')return new Response(downloadScript,{headers:{'Content-Type':'application/javascript;charset=utf-8','Cache-Control':'private,no-store','X-Content-Type-Options':'nosniff'}})
+ if(p==='/control/studio'||p==='/control/versions')return newsroom(p,'',write?await req.text():undefined)
  if(account||p==='/team'||p==='/space'||p==='/control/news'||p==='/assets/news.json')return newsroom(p,'',write||account?await req.text():undefined)
  if(p==='/studio.html'||p==='/'||p==='/editor.html'){
  const r=await serve(req,{ASSETS:env.ASSETS},{role:'owner'})
  if(!r.ok)return r
  return new Response((await r.text()).replace('<header>','<header><a href="/team">Редакторы</a>'),{headers:r.headers})
- }
- const type=p.match(/^\/control\/(studio|news)$/)?.[1]
- if(type){
- const r=await fetch('https://api.github.com/repos/aderpil21-source/academia-hotel/contents/assets/'+type+'.json?ref=main',{headers:{'User-Agent':'hotel-studio'},redirect:'manual',signal:AbortSignal.timeout(25000)})
- if(!r.ok)return page(502)
- const {content,sha}=await r.json()
- return Response.json({content,sha,manual:true},{headers:{'Cache-Control':'no-store'}})
  }
  return serve(req,{ASSETS:env.ASSETS},{role:'owner',sub:String(owner)})
  }catch{return page(503,'Сервис временно недоступен. Код S'+stage+start)}

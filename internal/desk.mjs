@@ -1,6 +1,8 @@
 import {secret32,accept} from './totp.mjs'
 import {media,checkFiles} from './media.mjs'
 import {validate} from '../assets/news.mjs'
+import initialDesign from '../assets/studio.json' with {type:'json'}
+import {design,pages} from '../assets/design.mjs'
 import initial from '../assets/news.json' with {type:'json'}
 const enc=new TextEncoder()
 const hex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('')
@@ -19,6 +21,30 @@ export async function desk(db,req){
  if(path==='/feed'){
  const release=await db.get('release')
  return Response.json(release?.posts??initial,{headers:{'Access-Control-Allow-Origin':'*','Cache-Control':'public,max-age=30','X-Content-Type-Options':'nosniff'}})
+ }
+ if(['/published-design','/control/studio','/control/versions'].includes(path)){
+  if(req.headers.get('X-Editor'))return json({},403)
+  const current=await db.get('design')||{sha:'initial',data:initialDesign,time:0}
+  if(path==='/published-design')return json(current.data)
+  const versions=await db.get('versions')||[]
+  if(path==='/control/versions'){
+   return json(await Promise.all(versions.map(key=>db.get(key))))
+  }
+  if(req.method==='GET')return json({sha:current.sha,content:btoa(Array.from(enc.encode(JSON.stringify(current.data)),b=>String.fromCharCode(b)).join(''))})
+  if(req.method!=='PUT')return json({},405)
+  try{
+   const {sha,content}=await req.json()
+   if(sha!==current.sha)return json({},409)
+   if(typeof content!=='string'||content.length>120000)return json({},413)
+   const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(content),c=>c.charCodeAt(0))))
+   if(!data?.theme||!data.pages||Object.keys(data).some(k=>!['theme','pages'].includes(k))||Object.keys(data.pages).some(k=>!Object.hasOwn(pages,k)))return json({},422)
+   for(const name of Object.keys(pages))design('<head></head><main></main>',data,name)
+   const key='revision:'+current.sha
+   const next={sha:random(),data,time:Date.now()}
+   await db.put({design:next,[key]:current,versions:[key,...versions].slice(0,10)})
+   if(versions.length>=10)await db.delete(versions.at(-1))
+   return json({ok:true,sha:next.sha})
+  }catch{return json({},422)}
  }
  const users=await db.get('users')||[]
  if(path==='/team'||path==='/team/approve'){

@@ -234,7 +234,7 @@ $('confirm').onclick=async()=>{
   const api='/control/studio'
   async function request(url,options={}){
    const r=await fetch(url,{headers:{'Content-Type':'application/json'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000),...options})
-   if(!r.ok)throw Error('GitHub '+r.status+'. Проверьте права и версию сайта.')
+   if(!r.ok)throw Error('Ошибка сохранения '+r.status+'. Проверьте права и версию сайта.')
    return r.json()
   }
   result.textContent='Сверяем версии…'
@@ -245,11 +245,40 @@ $('confirm').onclick=async()=>{
   let binary=''
   for(const byte of new TextEncoder().encode(json(outgoing)))binary+=String.fromCharCode(byte)
   await request(api,{method:'PUT',body:json({message:'Publish hotel studio changes',sha:f.sha,branch:'main',content:btoa(binary)})})
-  base=outgoing;remember();result.textContent='Правки отправлены. Проверьте завершение сборки.'
+  base=outgoing;remember();$('confirm').dispatchEvent(new Event('studioSaved'));result.textContent='Сохранено. Правки появятся после следующей успешной сборки сайта.'
  }catch(e){result.textContent=e.message;$('confirm').disabled=false}finally{$('cancel').disabled=false}
 }
 try{
- ;[sources,base]=await Promise.all([get('studio-pages'),get('studio')])
+ const remote=location.hostname.endsWith('.workers.dev')
+ async function control(name){
+  const r=await fetch('/control/'+name,{cache:'no-store',redirect:'error'})
+  if(!r.ok)throw Error('Не удалось получить данные редактора')
+  return r.json()
+ }
+ ;[sources,base]=await Promise.all([get('studio-pages'),remote?control('studio').then(f=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content),c=>c.charCodeAt(0))))):get('studio')])
+ if(remote){
+  const picker=document.createElement('select')
+  picker.setAttribute('aria-label','Предыдущие версии сайта')
+  picker.add(new Option('История правок',''))
+  $('backup').after(picker)
+  async function refreshHistory(){
+   try{
+    const list=await control('versions')
+    picker.length=1
+    picker.options[0].text=list.length?'Вернуть в черновик':'История пока пуста'
+    for(const entry of list)picker.add(new Option(entry.time?new Date(entry.time).toLocaleString('ru-RU',{timeZone:'Europe/Kaliningrad'}):'Исходная версия',entry.sha))
+    picker.onchange=()=>{
+     const item=list.find(x=>x.sha===picker.value)
+     picker.value=''
+     if(item&&confirm('Загрузить эту версию в черновик? Для публикации потребуется подтверждение.')){
+      change(()=>{state=check(structuredClone(item.data));selected=''},true)
+     }
+    }
+   }catch{say('Не удалось открыть историю')}
+  }
+  refreshHistory()
+  $('confirm').addEventListener('studioSaved',refreshHistory)
+ }
  const draft=JSON.parse(localStorage.getItem(key)||'null')
  if(draft&&json(draft.base)!==json(base)&&json(draft.state)!==json(draft.base)){
   localStorage.setItem(key+'-old',json(draft.state))
