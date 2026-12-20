@@ -21,3 +21,7 @@
 @media(max-width:600px){.trip-compare article{grid-template-columns:1fr}.trip-compare>button{float:none;margin-bottom:12px}.trip-board button{font-size:13px;padding:9px}}
 @media(prefers-reduced-motion:no-preference){.trip-loading{background:linear-gradient(115deg,#eef1f6 33%,#fcfcff 48%,#eef1f6 65%) 0 0/250% 100%;animation:trip-load 1.6s infinite}@keyframes trip-load{to{background-position:-180% 0}}}
 .metric-choice{color:#29345b;font:15px/1.5 system-ui}.metric-inline{max-width:1120px;padding:20px;margin:auto}.metric-choice p{margin:0 0 10px}.metric-choice a{text-decoration:underline}.metric-choice button{border:1px solid #29345b;background:white;color:#29345b;font:inherit;min-height:44px;padding:8px 18px;border-radius:22px;margin:0 10px 6px 0;cursor:pointer}.metrics-link{color:inherit;font:inherit;padding:0;text-align:left;background:none;border:0;text-decoration:underline;cursor:pointer}
+
+.city-tip{border-bottom:1px solid #29345b29;color:#29345b;margin-top:12px}
+.city-tip summary{padding:16px 0;cursor:pointer;font-weight:600}
+.city-tip p{max-width:68ch;line-height:1.65;margin:0 0 20px}

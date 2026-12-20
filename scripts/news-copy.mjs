@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process'
 import {validate} from '../assets/news.mjs'
 import {readFile,writeFile,mkdir} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
@@ -26,4 +27,22 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  if(action==='snapshot')await snapshot(dir)
  else assert.equal(action,'restore')
  console.log('Verified articles:',await restore(dir,out))
+ if(action==='snapshot'&&process.env.GITHUB_ACTIONS==='true'){
+  const r=await fetch('https://academia-hotel-studio.aderpil21.workers.dev/published-design',{signal:AbortSignal.timeout(12000),redirect:'error'})
+  assert.equal(r.status,200,'Studio export unavailable')
+  const config=await r.json()
+  assert.ok(config.theme&&config.pages)
+  const data=JSON.stringify(config)
+  await writeFile(dir+'/studio.json',data)
+  await writeFile(dir+'/studio.sha256',digest(data))
+  assert.equal(digest(await readFile(dir+'/studio.json')),digest(data))
+  if(new Date().getUTCDay()===0||process.env.GITHUB_EVENT_NAME==='workflow_dispatch'){
+   const archive=dir+'/hotel-source.tar.gz'
+   execFileSync('git',['archive','--format=tar.gz','--output='+archive,'HEAD'])
+   const entries=execFileSync('tar',['-tzf',archive],{encoding:'utf8'}).split('\n')
+   for(const name of ['index.html','scripts/build-site.mjs','assets/flight.mp4','assets/site.js'])assert.ok(entries.includes(name),name)
+   await writeFile(archive+'.sha256',digest(await readFile(archive)))
+   console.log('Verified hotel archive',entries.length-1)
+  }
+ }
 }

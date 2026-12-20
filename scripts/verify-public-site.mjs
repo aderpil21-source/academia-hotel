@@ -35,5 +35,32 @@ export async function verifyPublicSite(base = 'https://ranepa-hotel.ru/', reques
   return paths.length;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await verifyMap()
   console.log('Verified HTTPS and public resources: ' + await verifyPublicSite());
+}
+
+export async function verifyMap(request=fetch){
+ const site='https://ranepa-hotel.ru/'
+ const get=async url=>{
+   const r=await request(url,{redirect:'error',signal:AbortSignal.timeout(9000)})
+   assert.equal(r.status,200,url+' HTTP '+r.status)
+   return r.text()
+ }
+ const xml=await get(site+'sitemap.xml')
+ const urls=[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1])
+ assert.ok(urls.length>0)
+ assert.equal(new Set(urls).size,urls.length,'Repeated sitemap URL')
+ const errors=[]
+ for(const url of urls){
+   assert.ok(url.startsWith(site)&&/^([a-z0-9-]+\.html)?$/.test(url.slice(site.length)),'Unexpected address '+url)
+   try{
+     const html=await get(url)
+     assert.match(html,/<title>[^<]+<\/title>/i)
+     assert.ok(html.includes('rel="canonical" href="'+url+'"'),'Canonical mismatch')
+     assert.ok(html.includes('name="description" content="')&&html.includes('hreflang="x-default"'),'Missing search metadata')
+     assert.doesNotMatch(html,/<meta [^>]*name="robots"[^>]*noindex/i)
+   }catch(e){errors.push(url+' '+e.message.slice(0,120))}
+ }
+ assert.equal(errors.length,0,errors.join('\n'))
+ console.log('Verified sitemap pages:',urls.length)
 }

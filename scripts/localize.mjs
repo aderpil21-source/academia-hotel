@@ -251,7 +251,25 @@ export async function localize(dir){
          const host=' https://mc.yandex.ru'
          const tagged=policy.replace("script-src 'self'","script-src 'self'"+host).replace("img-src 'self'","img-src 'self'"+host)
          return tagged.includes('connect-src ')?tagged.replace("connect-src 'self'","connect-src 'self'"+host):tagged.replace("default-src 'self';","default-src 'self'; connect-src 'self'"+host+';')
-       }).replace('</head>','<link rel="stylesheet" href="assets/trip.css?v=2"><script type="module" src="assets/metrics.mjs?v=1"></script></head>')
+       }).replace('</head>','<link rel="stylesheet" href="assets/trip.css?v=3"><script type="module" src="assets/metrics.mjs?v=1"></script></head>')
+     }
+     if(id==='guests'){
+       const tips=[
+        [['Вечер на острове Канта','An evening on Kant Island','Ein Abend auf der Kant-Insel','Wieczór na Wyspie Kanta','康德岛的傍晚'][i],
+        ['Если до ужина остался час, начните у Кафедрального собора. Обойдите его со стороны реки, а затем пройдите вдоль набережной к Медовому мосту. С моста удобно снять собор целиком. Если темнеет, начните с моста, чтобы застать последние минуты дневного света.',
+        'An hour before dinner? Start at the cathedral, walk around the riverside façade and follow the embankment to Honey Bridge. From the bridge you can fit the whole cathedral in a photo. At dusk, start on the bridge to catch the last daylight.',
+        'Noch eine Stunde bis zum Abendessen? Gehen Sie vom Dom an der Flussseite entlang zur Honigbrücke. Von dort passt der ganze Dom aufs Foto. In der Dämmerung lohnt es sich, an der Brücke zu beginnen, um das letzte Tageslicht zu nutzen.',
+        'Masz godzinę do kolacji? Zacznij przy katedrze, obejdź ją od strony rzeki i idź nabrzeżem do Mostu Miodowego. Z mostu zmieścisz w kadrze całą katedrę. O zmierzchu zacznij od mostu, żeby wykorzystać ostatnie chwile dziennego światła.',
+        '晚餐前还有一个小时？从大教堂出发，绕到临河的一侧，沿河岸走到蜂蜜桥。从桥上可以拍到教堂全景。天色渐暗时，建议先去桥上，赶在日落前拍照。'][i]],
+        [['У Верхнего озера в переменчивую погоду','Upper Lake in changing weather','Am Oberteich bei wechselhaftem Wetter','Nad Jeziorem Górnym przy zmiennej pogodzie','天气多变时的上湖之行'][i],
+        ['Поставьте на карте точку «Музей янтаря». Музей находится в башне Дона у Верхнего озера. В сухую погоду начните с прогулки у воды. Для короткого маршрута пройдите по берегу 15 минут и вернитесь к башне. Если идёт дождь, сначала загляните в музей. Перед поездкой проверьте часы работы и время последнего входа.',
+         'Set your destination to the Amber Museum in Dohna Tower beside Upper Lake. If the weather is dry, walk along the shore for 15 minutes and return to the tower. If it rains, visit the museum first. Check opening hours and last admission before you leave.',
+         'Wählen Sie als Ziel das Bernsteinmuseum im Dohnaturm am Oberteich. Bei trockenem Wetter gehen Sie eine Viertelstunde am Ufer entlang und kehren dann zum Turm zurück. Bei Regen beginnen Sie im Museum. Prüfen Sie vor der Abfahrt die Öffnungszeiten und den letzten Einlass.',
+         'Wybierz na mapie Muzeum Bursztynu w baszcie Dohna nad Jeziorem Górnym. Jeśli nie pada, idź brzegiem przez kwadrans i wróć do baszty. W deszczu zacznij od muzeum. Przed wyjazdem sprawdź godziny otwarcia i porę ostatniego wejścia.',
+         '在地图上搜索琥珀博物馆。博物馆位于上湖畔的多纳塔内。天气晴好时，沿湖岸步行约十五分钟，再原路返回塔楼。下雨时可以先参观博物馆。出发前请确认开放时间和最晚入馆时间。'][i]]
+       ]
+       const guide=tips.map(([title,body])=>'<details class="city-tip"><summary>'+title+'</summary><p>'+body+'</p></details>').join('')
+       html=html.replace(/(<section [^>]*id="city"[^>]*>[\s\S]*?)(<\/div><\/section>)/,(_,a,b)=>a+guide+b)
      }
      html=publicReviewsAsset(html)
      if(i&&html.includes('id="review-list"'))html=html.replace(/<div [^>]*id="review-list"/,tag=>'<p class="muted">'+rows[363][i]+'</p>'+tag)
