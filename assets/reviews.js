@@ -1,3 +1,4 @@
+import {tr,international,locale} from './locale.mjs'
 import {describeIndex} from './hospitality-history.mjs';
 import {safeSource, trustedImported, selectReviews, calculateIndex} from './review-catalog.mjs';
 import {reviewEndpoint,fetchPublishedReviews,LIVE_ENDPOINT,fetchStaticReviews} from './live-reviews.mjs';
@@ -70,23 +71,23 @@ function addReview(review) {
   stars.style.color = '#F5B800';
   const score = document.createElement('span');
   score.className = 'review-score';
-  score.textContent = normalized.toLocaleString('ru-RU',{maximumFractionDigits:2}) + ' из 5';
+  score.textContent = normalized.toLocaleString(locale,{maximumFractionDigits:2}) + (international?' / 5':' из 5');
   rating.append(stars, score);
   const name = document.createElement('strong');
-  name.textContent = review.name || 'Гость';
+  name.textContent = review.name || tr('Гость');
   const text = document.createElement('p');
   text.className = 'review-text';
-  text.textContent = review.ratingOnly ? 'Оценка без текстового отзыва' : review.excerpt ? '«' + review.text + '…»' : review.text;
-  if (review.summary) text.setAttribute('aria-label', 'Краткое содержание отзыва');
+  text.textContent = review.ratingOnly ? tr('Оценка без текстового отзыва') : review.excerpt ? '«' + review.text + '…»' : review.text;
+  if (review.summary) text.setAttribute('aria-label', tr('Краткое содержание'));
   const meta = document.createElement('p');
   meta.className = 'review-source';
   const url = safeSource(review);
   if (url) {
     const link = document.createElement('a');
     link.href = url; link.target = '_blank'; link.rel = 'noopener';
-    link.textContent = review.source + (review.summary ? ' · краткое содержание' : '');
+    link.textContent = review.source + (review.summary ? ' · '+tr('Краткое содержание') : '');
     meta.append(link);
-  } else meta.append(review.source || 'Сайт гостиницы');
+  } else meta.append(review.source || tr('Сайт гостиницы'));
   card.append(rating,name,text,meta);
   list.append(card);
 }
@@ -95,7 +96,7 @@ function appendPage() {
   selected.slice(displayed, end).forEach(addReview);
   displayed = end;
   more.hidden = displayed >= selected.length;
-  count.textContent = selected.length ? 'Показано ' + displayed + ' из ' + selected.length : '';
+  count.textContent = international&&selected.length?displayed+' / '+selected.length:selected.length ? 'Показано ' + displayed + ' из ' + selected.length : '';
 }
 more.addEventListener('click', () => { visibleLimit += pageSize; appendPage(); });
 function render(reviews) {
@@ -103,17 +104,20 @@ function render(reviews) {
   list.replaceChildren();
   displayed = 0;
   appendPage();
-  status.textContent = selected.length ? (incomplete ? 'Не все отзывы удалось загрузить.' : '') : 'Пока нет доступных отзывов.';
+  status.textContent = selected.length ? (incomplete ? tr('Не все отзывы удалось загрузить.') : '') : international?tr('Нет доступных отзывов'):'Пока нет доступных отзывов.';
 }
 function showIndex(snapshot) {
   const index=describeIndex(snapshot);
   if(!index)return;
-  document.querySelector('#hospitality-value').textContent=index.value.toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
+  document.querySelector('#hospitality-value').textContent=index.value.toLocaleString(locale,{minimumFractionDigits:1,maximumFractionDigits:1});
   document.querySelector('#hospitality-caption').textContent=index.sourceCount===null?'Средняя оценка подключённых площадок':'Средняя оценка · '+index.sourceCount+' '+({one:'источник',few:'источника',many:'источников'}[new Intl.PluralRules('ru').select(index.sourceCount)]||'источников');
   const date=document.querySelector('#hospitality-freshness');
   const formatDate=value=>value?.split('-').reverse().join('.');
   if(date)date.textContent=(index.oldest&&index.newest?(index.oldest===index.newest?'Данные от '+formatDate(index.oldest):'Данные за '+formatDate(index.oldest)+' — '+formatDate(index.newest)):'Дата части оценок не подтверждена')+(index.sources.some(r=>r.freshness==='unknown')&&index.oldest?' · часть оценок без подтверждённой даты':index.sources.some(r=>r.freshness==='stale')?' · часть оценок может быть устаревшей':'');
-  if(index.method==='provider')document.querySelector('.hospitality-method p').textContent='Индекс отражает среднюю оценку по данным подключённых площадок, приведённую к единой десятибалльной шкале.';
+  if(international){
+    document.querySelector('#hospitality-caption').textContent=tr('Средняя оценка')+(index.sourceCount?' · '+index.sourceCount:'')
+    if(date)date.textContent=[...new Set([index.oldest,index.newest].filter(Boolean).map(formatDate))].join(' – ')
+  }else if(index.method==='provider')document.querySelector('.hospitality-method p').textContent='Индекс отражает среднюю оценку по данным подключённых площадок, приведённую к единой десятибалльной шкале.';
   document.querySelector('#hospitality-index').hidden=false;
 }
 render(curated);

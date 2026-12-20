@@ -49,3 +49,31 @@ for name,urls in photos:
         except Exception as e: print("Could not cache",name,str(e),flush=True)
     if not success: print("WARNING: external fallback remains for",name,flush=True)
 p.write_text(html,encoding="utf-8")
+
+
+# Generate responsive versions of the hotel's own images. Keep the originals as fallbacks.
+for source in [out / "hotel-hero.webp", *sorted(out.glob("room-*-retouch.png"))]:
+    if not source.exists():
+        continue
+    with Image.open(source) as image:
+        image = ImageOps.exif_transpose(image)
+        variants = []
+        for width in sorted({min(image.width, n) for n in (480, 768, 1120, 1600)}):
+            resized = image.resize((width, round(image.height * width / image.width)), Image.Resampling.LANCZOS)
+            path = out / f"{source.stem}-{width}.webp"
+            resized.save(path, "WEBP", quality=86, method=5)
+            variants.append(f"{path.as_posix()} {width}w")
+        srcset = ", ".join(variants)
+        print("Responsive photos", source.name, source.stat().st_size, [(p,Path(p).stat().st_size) for p in (v.split()[0] for v in variants)])
+        for page in Path(".").glob("*.html"):
+            content = page.read_text(encoding="utf-8")
+            tag = f'src="{source.as_posix()}"'
+            if tag not in content or tag+' srcset=' in content:
+                continue
+            hero = source.name == "hotel-hero.webp"
+            sizes = "(max-width: 900px) 100vw, 55vw" if hero else "(max-width: 900px) 100vw, 58vw" if page.stem.endswith("-room") else "(max-width: 900px) 100vw, 33vw"
+            content = content.replace(tag, tag + f' srcset="{srcset}" sizes="{sizes}"')
+            if hero:
+                preload = f'rel="preload" as="image" href="{source.as_posix()}"'
+                content = content.replace(preload, preload + f' imagesrcset="{srcset}" imagesizes="{sizes}"')
+            page.write_text(content, encoding="utf-8")

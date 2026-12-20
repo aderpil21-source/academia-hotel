@@ -31,7 +31,7 @@ export function attachWeatherBadge(chat){
    const weather=atHour(data,now)
    badge.hidden=!weather
    if(weather){
-     const label='У гостиницы '+weather.degrees+', '+weather.label.toLowerCase()
+     const label=document.documentElement.lang==='ru'?'У гостиницы '+weather.degrees+', '+weather.label.toLowerCase():weather.degrees+' '+weather.icon
      if(badge.getAttribute('aria-label')!==label){
        badge.firstElementChild.innerHTML=icons[weather.icon]
        badge.lastElementChild.textContent=weather.degrees

@@ -1,3 +1,4 @@
+import {localize} from './localize.mjs'
 import {copyWeather} from './publish-weather.mjs'
 import {pruneGallery} from './gallery-filter.mjs'
 import {buildDesign} from "./design-build.mjs"
@@ -54,6 +55,7 @@ await pruneGallery(output)
     await publish(output);
   }
   if ((await readdir(output)).includes("index.html") && (await readdir(join(output,"assets"))).includes("studio.json")) await buildDesign(output);
+  await localize(output)
   console.log('Public site built with same-origin review snapshot');
 }
 

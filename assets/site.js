@@ -1,4 +1,6 @@
-import {attachWeatherBadge} from './weather-badge.mjs?v=hourly-1'
+import {attachWeatherBadge} from './weather-badge.mjs?v=world-1'
+import {tr,international,page} from './locale.mjs'
+import {startGuestChat} from './international.mjs'
 import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=concierge-live-4'
 import {departure,units} from './rates.mjs?v=concierge-live-4'
 import { hotelDate, nextDate } from './booking-dates.mjs';
@@ -24,6 +26,13 @@ function showTerms(url,requested='') {
   panel.setAttribute('aria-labelledby','standard-title')
   panel.setAttribute('aria-describedby','standard-policy')
   panel.innerHTML='<h2 id="standard-title">Тариф «Стандартный»</h2><p id="standard-policy">При незаезде оплата за первые сутки не возвращается.</p><a class="btn">Продолжить бронирование</a><button type="button" class="btn outline">Вернуться</button><p>Если форма не открывается, позвоните администратору <a href="tel:+74012972377">+7 (4012) 972-377</a></p>'
+  if(international){
+    panel.querySelector('h2').textContent=tr('Тариф «Стандартный»')
+    panel.querySelector('#standard-policy').textContent=tr('При незаезде оплата за первые сутки не возвращается.')+' '+tr('Внешняя форма бронирования может открыться на русском языке.')
+    panel.querySelector('a').textContent=tr('Продолжить бронирование')
+    panel.querySelector('button').textContent=tr('Вернуться')
+    panel.querySelector('p:last-child').firstChild.textContent=tr('Если форма не открывается, позвоните администратору')+' '
+  }
   const onward=panel.querySelector('a.btn')
   onward.href=url
   onward.onclick=()=>panel.close()
@@ -31,12 +40,12 @@ function showTerms(url,requested='') {
     const text=document.createElement('p')
     text.id='arrival-note'
     text.className='arrival-note'
-    text.textContent=notice
+    text.textContent=international?tr(arrival<hotelDate()?'Выберите новые даты':notice.startsWith('Поздний')?'Поздний заезд. Пожалуйста, сообщите администратору время прибытия.':'Заезд с 14:00. Для ночного заезда уточните дату брони на стойке.'):notice
     panel.querySelector('h2').after(text)
     panel.setAttribute('aria-describedby','arrival-note standard-policy')
     const phone=panel.querySelector('p:last-child a')
     phone.className='btn outline'
-    phone.textContent='Администратор · +7 (4012) 972-377'
+    phone.textContent=(international?tr('Служба приёма и размещения'):'Администратор')+' · +7 (4012) 972-377'
     panel.querySelector('p:last-child').replaceWith(phone)
     if(arrival&&arrival<hotelDate()){
       onward.remove()
@@ -93,13 +102,17 @@ function toggleChat(open) {
   chat.hidden = !open;
   chatLaunchers.forEach(button => button.setAttribute('aria-expanded', String(open)));
   if (open) {
-    if(chat.classList.contains('intro'))greet()
-    else refreshToday()
+    if(chat.classList.contains('intro'))dialogue.greet()
+    else dialogue.refreshToday()
     const control=matchMedia('(pointer:coarse), (max-width:640px)').matches?$('#chatclose'):$('#chat-input')
     control.focus({preventScroll:true})
   }
   else chatOpener?.focus();
   refreshWeather()
+}
+if(international){
+ document.addEventListener('visibilitychange',refreshWeather)
+ window.addEventListener('pageshow',refreshWeather)
 }
 chatLaunchers.forEach(button => button.onclick = () => {
   if (chat.hidden) {
@@ -134,6 +147,8 @@ const actions = {
  map:['Гостиница на карте',mapLink('Артиллерийская 62 гостиница Академическая')],kant:['Остров на карте',mapLink('остров Канта')],
  amber:['Музей на карте',mapLink('Музей янтаря')],villas:['Район на карте',mapLink('Амалиенау')]
 }
+const dialogue=international?startGuestChat(chat,actions):russianChat()
+function russianChat(){
 const conversation = {}
 const messages = $('#messages'), quick = $('.chat .quick'), field = $('#chat-input')
 const helpButton=document.createElement('button')
@@ -562,6 +577,8 @@ function send(value){
 }
 $('#chat-form').onsubmit=event=>{event.preventDefault();send(field.value)}
 greet()
+return {greet,refreshToday}
+}
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
   if (!chat.hidden) {
@@ -575,7 +592,7 @@ const oldLinks = {"rooms":"rooms.html","services":"services.html","cafe":"servic
 const legacyAnchor = location.hash.slice(1);
 if ((location.pathname.endsWith('/') || location.pathname.endsWith('/index.html')) &&
     Object.hasOwn(oldLinks, legacyAnchor) && !document.getElementById(legacyAnchor)) {
-  location.replace(oldLinks[legacyAnchor]);
+  location.replace(legacyAnchor==='booking'?BOOKING_URL:page(oldLinks[legacyAnchor]));
 }
 
 const photoButton = $('[data-photo]');

@@ -148,6 +148,7 @@ try {
   for(const path of ['/studio.html','/editor.html','/assets/studio-pages.json','/assets/studio.mjs','/assets/editor.mjs']){
     assert.equal((await fetch('http://127.0.0.1:8080'+path)).status,404,path)
   }
+  await checkTranslatedPages()
   const {makeServer}=await import('../internal/server.mjs')
   let code
   privateServer=await makeServer({notify:s=>code=s.split(' ').pop(),remote:async()=>{throw Error('disabled')}})
@@ -552,4 +553,83 @@ async function exerciseWeatherHeader(width){
     find('#chatclose').click()
   }finally{window.fetch=originalFetch;Date.now=originalClock}
   return 'Hourly weather and header passed at '+width+'px'
+}
+
+async function checkTranslatedPages(){
+ const {localize}=await import('./localize.mjs')
+ const {createServer}=await import('node:http')
+ const {copyFile,readFile,mkdtemp,rm}=await import('node:fs/promises')
+ const {tmpdir}=await import('node:os')
+ const {join}=await import('node:path')
+ const dir=await mkdtemp(join(tmpdir(),'i18n-smoke-'))
+ const base=origin
+ const server=createServer(async(req,res)=>{
+   const path=req.url.split('?')[0]
+   try{
+     if(/^\/[a-z-]+\.html$/.test(path)){
+       const html=await readFile(join(dir,path.slice(1)))
+       res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'});res.end(html);return
+     }
+     if(!/^\/assets\/[a-z0-9._/-]+$/i.test(path)||path.includes('..'))throw Error()
+     const asset=await fetch(base+path)
+     res.writeHead(asset.status,{'Content-Type':asset.headers.get('content-type')||'application/octet-stream'})
+     res.end(Buffer.from(await asset.arrayBuffer()))
+   }catch{res.writeHead(404);res.end()}
+ })
+ try{
+   for(const name of ['index','rooms','double-room','services','offers','guests','contacts','booking','privacy','gallery','about','news'])await copyFile(name+'.html',join(dir,name+'.html'))
+   await localize(dir)
+   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+   origin='http://127.0.0.1:'+server.address().port
+   for(const width of [320,390,1280]){
+     await command('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<801})
+     for(const prefix of ['','en-','de-','pl-','zh-']){
+        await openPage('/'+prefix+'index.html','#book')
+        const result=await command('Runtime.evaluate',{expression:'('+translatedJourney.toString()+')('+JSON.stringify(prefix)+')',awaitPromise:true,returnByValue:true})
+        assert.ok(!result.exceptionDetails,result.exceptionDetails?.exception?.description)
+        await openPage('/'+prefix+'double-room.html','#equipment-tab')
+        const room=await command('Runtime.evaluate',{expression:`(async()=>{
+          await new Promise(requestAnimationFrame)
+          const stay=document.querySelector('.stay-estimate')
+          if(!stay||!stay.textContent.includes('05.07.2099')||!stay.textContent.replace(/[^0-9]/g,'').includes('11400'))throw Error('Missing stay or price: '+stay?.textContent)
+          document.querySelector('.album-open').click()
+          if(!document.querySelector('#photo-dialog[open]'))throw Error('Album unavailable')
+          document.querySelector('#photo-dialog').close()
+          if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Room overflows '+location.pathname)
+        })()`,awaitPromise:true,returnByValue:true})
+        assert.ok(!room.exceptionDetails,room.exceptionDetails?.exception?.description)
+     }
+     console.log('Five languages, dates, terms, concierge and room gallery passed at '+width+'px')
+   }
+ }finally{
+   origin=base
+   server.close();server.closeAllConnections()
+   await rm(dir,{recursive:true,force:true})
+ }
+}
+async function translatedJourney(prefix){
+ const get=s=>document.querySelector(s)
+ const check=(condition,message)=>{if(!condition)throw Error(location.pathname+' '+innerWidth+' '+message)}
+ await new Promise(requestAnimationFrame)
+ const selector=get('.locale-picker select')
+ check(selector?.value===prefix+'index.html'&&selector.options.length===5,'language selector')
+ check(get('#nav a[href="'+prefix+'rooms.html"]'),'localized link')
+ check(document.documentElement.scrollWidth<=innerWidth+1,'home overflow')
+ get('#arrive').value='2099-07-05'
+ get('#depart').value='2099-07-07'
+ get('#guests').value='2'
+ get('#arrive').dispatchEvent(new Event('change',{bubbles:true}))
+ get('#book').requestSubmit()
+ const panel=get('dialog[open]')
+ check(panel&&panel.querySelector('a').href.includes('05.07.2099'),'date handoff')
+ if(prefix)check(!/[а-яё]/i.test(panel.textContent),'Russian booking notice')
+ panel.close()
+ get('.chat-launch').click()
+ check(!get('#chat').hidden&&get('.quick button'),'chat unavailable')
+ if(prefix){
+    get('.quick button').click()
+    check(get('#messages input[type=date]'),'chat dates')
+    check(!/[а-яё]/i.test(get('#chat').innerText),'Russian chat')
+ }
+ get('#chatclose').click()
 }

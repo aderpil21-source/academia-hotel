@@ -1,3 +1,4 @@
+import {localize} from './localize.mjs'
 import {publishWeather} from './publish-weather.mjs'
 import {pruneGallery} from './gallery-filter.mjs'
 import {mkdir,readdir,readFile,writeFile,cp,stat} from 'node:fs/promises';
@@ -23,4 +24,6 @@ const snapshot={generatedAt:new Date().toISOString(),incomplete:data.incomplete,
 await writeFile(join(out,'assets','published-reviews.json'),JSON.stringify(snapshot));
 if(data.incomplete)console.warn('::warning::Live public review export unavailable; static archive remains available.');
 for(const f of ['index.html','about.html','booking.html','assets/reviews.js','assets/published-reviews.json'])assert.ok((await stat(join(out,f))).size>0);
+await cp('sitemap.xml',join(out,'sitemap.xml'))
+await localize(out)
 console.log('Russian hosting package prepared. Guest submission stays disabled.');
