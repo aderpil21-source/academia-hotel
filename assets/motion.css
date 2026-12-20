@@ -1,7 +1,7 @@
 .home-hero .flight-open[hidden]{display:none}
-.home-hero .flight-open{position:absolute;bottom:clamp(14px,3vw,34px);right:clamp(14px,3vw,34px);z-index:2;display:inline-flex;align-items:center;gap:10px;padding:12px 18px;min-height:46px;max-width:calc(100% - 28px);border:1px solid #ffffff85;border-radius:32px;background:rgba(22,31,56,.79);color:white;backdrop-filter:blur(15px);font:600 14px/1.3 system-ui;cursor:pointer}
-.flight-open::before{content:'';border-block:6px solid transparent;border-left:10px solid white}
-.flight-open time{font-weight:400;font-variant-numeric:tabular-nums}
+.home-hero .flight-open{position:absolute;inset-block-start:clamp(16px,2.4vw,36px);inset-inline-end:clamp(16px,2.4vw,36px);z-index:2;display:inline-flex;align-items:center;gap:8px;padding:8px 13px;min-height:44px;max-width:calc(100% - 32px);border:1px solid #ffffff60;border-radius:999px;background:rgba(23,31,41,.88);color:white;backdrop-filter:blur(12px);font:550 13px/1.3 system-ui;white-space:nowrap;cursor:pointer}
+.flight-open::before{content:'';flex:none;border-block:4.5px solid transparent;border-left:7px solid currentColor}
+.flight-open time{color:#e1e5ee;font-weight:450;font-variant-numeric:tabular-nums}
 .flight-open:focus-visible,#flight-view button:focus-visible{outline:3px solid white;outline-offset:3px}
 #flight-view{width:100vw;height:100dvh;max-height:100%;max-width:100%;padding:0;margin:auto;background:#080b13;color:white;border:0;border-radius:0;box-sizing:border-box}
 #flight-view[open]{display:grid;place-items:center}

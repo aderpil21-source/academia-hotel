@@ -155,12 +155,13 @@ function linkToRoom(i){
 }
 
 function cinema(html,i,settings){
- const watch=['Смотреть фильм','Watch film','Film ansehen','Obejrzyj film','观看短片'][i]
- const failed=['Видео не загрузилось. Проверьте соединение и попробуйте ещё раз.','Unable to load the film. Please try again.','Film konnte nicht geladen werden. Bitte erneut versuchen.','Nie udało się odtworzyć filmu. Spróbuj ponownie.','影片加载失败，请重试。'][i]
+ const watch=['Смотреть','Watch','Ansehen','Obejrzyj','播放'][i]
+ const videoLabel=['Видео о гостинице','Hotel video','Hotelvideo','Wideo o hotelu','酒店视频'][i]
+ const failed=['Видео не загрузилось. Проверьте соединение и попробуйте ещё раз.','Unable to load the video. Please try again.','Video konnte nicht geladen werden. Bitte erneut versuchen.','Nie udało się odtworzyć wideo. Spróbuj ponownie.','视频加载失败，请重试。'][i]
  const close=['Закрыть','Close','Schließen','Zamknij','关闭'][i]
  if(settings.film===false||!html.includes('<div class="hero-photo">'))return html
  const button='<button type="button" class="flight-open" data-flight="assets/flight.mp4" aria-haspopup="dialog" aria-controls="flight-view" hidden>'+watch+' <time datetime="PT38S">0:38</time></button>'
- const player='<dialog id="flight-view" aria-label="'+watch+'"><button type="button" autofocus aria-label="'+close+'">×</button><video controls playsinline preload="none" lang="ru" aria-label="'+brand[i]+'"></video><p hidden>'+failed+'</p></dialog>'
+ const player='<dialog id="flight-view" aria-label="'+videoLabel+'"><button type="button" autofocus aria-label="'+close+'">×</button><video controls playsinline preload="none" lang="ru" aria-label="'+brand[i]+'"></video><p hidden>'+failed+'</p></dialog>'
  return html.replace('<div class="hero-photo">','<div class="hero-photo">'+button).replace('</body>',player+'</body>')
 }
 async function hotelSettings(dir){
@@ -243,7 +244,7 @@ export async function localize(dir){
      const social=regions.filter((_,idx)=>idx!==i).map(region=>'<meta property="og:locale:alternate" content="'+region+'">').join('')
      const schema=id==='index'||id==='contacts'?hotelSchema(i):roomMeta[id]?roomSchema(i,id,f,src):id==='gallery'?galleryData(html,i,f):i&&id.startsWith('news-')?localArticle(src,i,f):''
      if(!html.includes('property="og:locale"'))html=html.replace('</head>','<meta property="og:locale" content="'+regions[i]+'"></head>')
-     html=html.replace('</head>',alternates+schema+social+(html.includes('assets/guest.css')?'':'<link rel="stylesheet" href="assets/guest.css?v=world-2">')+'<script type="module" src="assets/guest.mjs?v=trip-2"></script><link rel="stylesheet" href="assets/motion.css?v=1"><script type="module" src="assets/motion.mjs?v=1"></script></head>')
+     html=html.replace('</head>',alternates+schema+social+(html.includes('assets/guest.css')?'':'<link rel="stylesheet" href="assets/guest.css?v=world-2">')+'<script type="module" src="assets/guest.mjs?v=trip-2"></script><link rel="stylesheet" href="assets/motion.css?v=2"><script type="module" src="assets/motion.mjs?v=1"></script></head>')
      .replace('assets/site.js?v=hourly-1','assets/site.js?v=greeting-hours-1')
      if(id!=='feedback'){
        html=html.replace(/<meta http-equiv="Content-Security-Policy"[^>]+>/,policy=>{
