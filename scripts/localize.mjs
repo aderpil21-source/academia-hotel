@@ -1,3 +1,4 @@
+import {publicReviewsAsset} from './public-reviews-asset.mjs'
 import {readdir,readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import rows from './languages.json' with {type:'json'}
@@ -85,7 +86,8 @@ export async function localize(dir){
      const schema=id==='index'||id==='contacts'?hotelSchema(i):''
      if(!html.includes('property="og:locale"'))html=html.replace('</head>','<meta property="og:locale" content="'+regions[i]+'"></head>')
      html=html.replace('</head>',alternates+schema+social+(html.includes('assets/guest.css')?'':'<link rel="stylesheet" href="assets/guest.css?v=world-2">')+'<script type="module" src="assets/guest.mjs?v=world-1"></script></head>')
-     .replace('assets/site.js?v=hourly-1','assets/site.js?v=world-1').replace('assets/reviews.js?v=caption-13','assets/reviews.js?v=world-1')
+     .replace('assets/site.js?v=hourly-1','assets/site.js?v=world-1')
+     html=publicReviewsAsset(html)
      if(i&&html.includes('id="review-list"'))html=html.replace(/<div [^>]*id="review-list"/,tag=>'<p class="muted">'+rows[363][i]+'</p>'+tag)
      if(f==='feedback.html')html=html.replace('<main>','<main>'+picker(i,f))
      else html=html.replace('</nav><a class="btn"','</nav>'+picker(i,f)+'<a class="btn"')
