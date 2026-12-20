@@ -1,3 +1,4 @@
+import {rates} from '../assets/rates.mjs'
 import {publicReviewsAsset} from './public-reviews-asset.mjs'
 import {readdir,readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -153,7 +154,51 @@ function linkToRoom(i){
  return '<a href="'+file(i,'double-room.html')+'" style="text-decoration:underline">'+escape(rows[49][i])+' →</a>'
 }
 
+function cinema(html,i,settings){
+ const watch=['Смотреть фильм','Watch film','Film ansehen','Obejrzyj film','观看短片'][i]
+ const failed=['Видео не загрузилось. Проверьте соединение и попробуйте ещё раз.','Unable to load the film. Please try again.','Film konnte nicht geladen werden. Bitte erneut versuchen.','Nie udało się odtworzyć filmu. Spróbuj ponownie.','影片加载失败，请重试。'][i]
+ const close=['Закрыть','Close','Schließen','Zamknij','关闭'][i]
+ if(settings.film===false||!html.includes('<div class="hero-photo">'))return html
+ const button='<button type="button" class="flight-open" data-flight="assets/flight.mp4" aria-haspopup="dialog" aria-controls="flight-view" hidden>'+watch+' <time datetime="PT38S">0:38</time></button>'
+ const player='<dialog id="flight-view" aria-label="'+watch+'"><button type="button" autofocus aria-label="'+close+'">×</button><video controls playsinline preload="none" lang="ru" aria-label="'+brand[i]+'"></video><p hidden>'+failed+'</p></dialog>'
+ return html.replace('<div class="hero-photo">','<div class="hero-photo">'+button).replace('</body>',player+'</body>')
+}
+async function hotelSettings(dir){
+ let raw
+ try{raw=await readFile(join(dir,'assets/studio.json'),'utf8')}catch(e){if(e.code==='ENOENT')return {};throw e}
+ const options=JSON.parse(raw).pages?.index?.hotel||{}
+ for(const [key,value] of Object.entries(options.prices||{})){
+   const [plan,room,period]=key.split('.')
+   if(!/^[a-z0-9]+\.[a-z]+\.[012]$/.test(key)||!Object.hasOwn(rates,plan)||!Object.hasOwn(rates[plan],room)||!Number.isInteger(value)||value<1||value>1000000)throw Error('Проверьте цену '+key)
+ }
+ for(const item of options.answers||[]){
+   if(!langs.includes(item.lang)||![item.question,item.answer].every(v=>typeof v==='string'&&v.trim()&&v.length<=600))throw Error('Проверьте вопрос и ответ консьержа')
+ }
+ for(const item of options.translations||[]){
+   if(!langs.slice(1).includes(item.lang)||![item.original,item.translation].every(v=>typeof v==='string'&&v.trim()&&v.length<=2000))throw Error('Проверьте перевод')
+ }
+ return options
+}
+function customCopy(html,settings,i){
+ const answers=(settings.answers||[]).filter(a=>a.lang===langs[i])
+ if(answers.length)html=html.replace('</head>',()=>'<meta name="hotel-answers" content="'+escape(JSON.stringify(answers))+'"></head>')
+ if(settings.prices&&Object.keys(settings.prices).length){
+   const prices=settings.prices
+   for(const kind of ['single','double','comfort']){
+     const old=Math.min(...rates.standard[kind])
+     const price=Math.min(...rates.standard[kind].map((p,n)=>prices['standard.'+kind+'.'+n]??p))
+     if(price===old)continue
+     const pattern=String(old).replace(/(\d)(\d{3})$/,'$1[ ,.\\u00a0\\u202f]?$2')
+     html=html.replace(new RegExp('(?<![0-9])'+pattern+'(?=[ \\u00a0\\u202f]*₽)','g'),'@@hotel_'+kind+'_'+price+'@@')
+   }
+   html=html.replace(/@@hotel_[a-z]+_(\d+)@@/g,(_,n)=>Number(n).toLocaleString(labels[i]))
+   html=html.replace('</head>',()=>'<meta name="hotel-prices" content="'+escape(JSON.stringify(prices))+'"></head>')
+ }
+ return html
+}
 export async function localize(dir){
+ const settings=await hotelSettings(dir)
+ const overrides=(settings.translations||[]).map(t=>[langs.indexOf(t.lang),t.original.trim(),t.translation.trim()])
  const names=await readdir(dir)
  if(!names.includes('index.html')||!(await readFile(join(dir,'index.html'),'utf8')).includes('hotel-brand-wide.svg'))return
  const files=new Set(names.filter(f=>f.endsWith('.html')&&(Object.hasOwn(section,f.slice(0,-5))||/^news-[a-z0-9-]+\.html$/.test(f))))
@@ -189,10 +234,16 @@ export async function localize(dir){
      }
      if(Object.hasOwn(tripPages,id))html=tripPage(html,id,i)
      if(Object.hasOwn(travelHeadings,id))html=travelPage(html,id,i)
+     if(i&&overrides.length){
+       const phrases=new Map(overrides.filter(([lang])=>lang===i).map(([,k,v])=>[k,v]))
+       html=html.replace(/>([^<>]+)</g,(full,t)=>phrases.has(t.trim())?'>'+escape(phrases.get(t.trim()))+'<':full)
+     }
+     if(id==='index')html=cinema(html,i,settings)
+     html=customCopy(html,settings,i)
      const social=regions.filter((_,idx)=>idx!==i).map(region=>'<meta property="og:locale:alternate" content="'+region+'">').join('')
      const schema=id==='index'||id==='contacts'?hotelSchema(i):roomMeta[id]?roomSchema(i,id,f,src):id==='gallery'?galleryData(html,i,f):i&&id.startsWith('news-')?localArticle(src,i,f):''
      if(!html.includes('property="og:locale"'))html=html.replace('</head>','<meta property="og:locale" content="'+regions[i]+'"></head>')
-     html=html.replace('</head>',alternates+schema+social+(html.includes('assets/guest.css')?'':'<link rel="stylesheet" href="assets/guest.css?v=world-2">')+'<script type="module" src="assets/guest.mjs?v=world-1"></script></head>')
+     html=html.replace('</head>',alternates+schema+social+(html.includes('assets/guest.css')?'':'<link rel="stylesheet" href="assets/guest.css?v=world-2">')+'<script type="module" src="assets/guest.mjs?v=flight-1"></script><link rel="stylesheet" href="assets/motion.css?v=1"><script type="module" src="assets/motion.mjs?v=1"></script></head>')
      .replace('assets/site.js?v=hourly-1','assets/site.js?v=world-1')
      html=publicReviewsAsset(html)
      if(i&&html.includes('id="review-list"'))html=html.replace(/<div [^>]*id="review-list"/,tag=>'<p class="muted">'+rows[363][i]+'</p>'+tag)

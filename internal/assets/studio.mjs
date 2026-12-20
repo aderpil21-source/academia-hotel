@@ -1,3 +1,4 @@
+import {rates} from './rates.mjs'
 import {review} from './session.mjs'
 import {design,pages,roles,groups,palette,photos} from './design.mjs'
 if(top!==self){document.body.replaceChildren();throw Error('Frame blocked')}
@@ -14,6 +15,8 @@ function opt(el,items){for(const [v,t] of Object.entries(items))el.add(new Optio
 opt($('page'),pages);opt($('role'),roles)
 function check(data){
  if(!data?.pages||!data.theme||Object.keys(data).some(k=>!['pages','theme'].includes(k))||Object.keys(data.pages).some(k=>!Object.hasOwn(pages,k))||new TextEncoder().encode(json(data)).length>600000)throw Error('Проверьте размер и формат копии')
+ const hotel=data.pages.index?.hotel||{}
+ for(const row of [...(hotel.answers||[]),...(hotel.translations||[])])if(Object.values(row).some(x=>typeof x!=='string'||!x.trim()))throw Error('Заполните все поля в разделе «Гостиница»')
  for(const [name,src] of Object.entries(sources))design(src,data,name)
  return data
 }
@@ -136,7 +139,54 @@ function blocks(){
   btn(box,'Удалить',()=>change(()=>list.splice(i,1),true))
  })
 }
+const locales={ru:'Русский',en:'English',de:'Deutsch',pl:'Polski',zh:'简体中文'}
+let tariff='standard',category='single'
+function hotelPanel(){
+ const root=$('hotel');root.replaceChildren()
+ const settings=()=>((state.pages.index??={}).hotel??={})
+ const read=()=>state.pages.index?.hotel||{}
+ const note=(text,tag='p')=>{const el=document.createElement(tag);el.textContent=text;root.append(el)}
+ note('Настройки всего сайта','h2')
+ note('Изменения вступят в силу после подтверждения в GitHub и сборки. Перед правкой скачайте копию.')
+ field(root,'Фильм на главной',read().film===false?'off':'on',v=>settings().film=v==='on',{on:'Flight · 0:38',off:'Скрыть фильм'})
+ note('Цены в рублях за сутки','h3')
+ const plans={standard:'Стандартный',academic:'Студенты других вузов, абитуриенты и сотрудники',sport20:'Спорт · до 15 гостей',sport30:'Спорт · от 15 гостей',delegation:'Делегации',federal:'Командировки',base:'Сторонние сервисы'}
+ const kinds={single:'Одноместный',double:'Двухместный',comfort:'Комфорт',bed:'Дополнительная кровать',fold:'Раскладная кровать'}
+ function choose(label,value,list,fn){
+   const el=field(root,label,value,()=>{},list)
+   el.oninput=()=>{fn(el.value);hotelPanel()}
+ }
+ choose('Тариф',tariff,plans,v=>{tariff=v;if(!rates[v][category])category='single'})
+ choose('Категория',category,Object.fromEntries(Object.keys(rates[tariff]).map(k=>[k,kinds[k]])),v=>category=v)
+ const seasons=['11.01–конец февраля · 16.11–23.12','01.03–30.04 · 16.10–15.11','01.05–15.10 · 24.12–10.01']
+ rates[tariff][category].forEach((amount,i)=>{
+   const key=[tariff,category,i].join('.')
+   const el=field(root,seasons[i],read().prices?.[key]??amount,()=>{})
+   el.type='number';el.min='1';el.max='1000000';el.step='1';el.required=true
+   el.oninput=()=>{if(el.reportValidity())change(()=>{(settings().prices??={})[key]=Number(el.value)})}
+   el.onblur=()=>{if(!el.checkValidity())el.value=read().prices?.[key]??amount}
+ })
+ btn(root,'Вернуть исходные цены этой категории',()=>change(()=>{for(let n=0;n<3;n++)delete settings().prices?.[[tariff,category,n].join('.')]},true))
+ for(const [key,title,first,second,labels] of [
+   ['answers','Ответы консьержа','question','answer',['Вопрос целиком','Ответ']],
+   ['translations','Переводы','original','translation',['Точная фраза на выбранной странице после перевода','Новая фраза']]
+ ]){
+   note(title,'h3')
+   note(key==='answers'?'Точное совпадение вопроса без учёта регистра. Не заменяйте расчёт тарифов и правила бронирования.':'Меняет совпадающие фразы на всех страницах выбранного языка. Для нового текста укажите исходную русскую фразу.')
+   const options={...locales};if(key==='translations')delete options.ru
+   ;(read()[key]||[]).forEach((item,n)=>{
+     field(root,'Язык',item.lang,v=>settings()[key][n].lang=v,options)
+     for(const [i,k] of [first,second].entries()){
+       const el=field(root,labels[i],item[k],v=>settings()[key][n][k]=v,null,3)
+       el.maxLength=key==='answers'?600:2000
+     }
+     btn(root,'Удалить запись',()=>change(()=>settings()[key].splice(n,1),true))
+   })
+   btn(root,key==='answers'?'Добавить ответ':'Добавить перевод',()=>change(()=>{(settings()[key]??=[]).push({lang:Object.keys(options)[0],[first]:'',[second]:''})},true))
+ }
+}
 function panel(){
+ if(tab==="hotel")hotelPanel()
  for(const b of document.querySelectorAll('[data-tab]')){
   $(b.dataset.tab).hidden=b.dataset.tab!==tab;b.classList.toggle('active',b.dataset.tab===tab)
  }
@@ -164,7 +214,7 @@ $('restore').onchange=async e=>{
  const data=check(JSON.parse(await file.text()));change(()=>state=data,true)
  }catch{say('Не удалось прочитать копию')}finally{e.target.value=''}
 }
-for(const [id,fn] of [['clear',()=>delete state.pages[page()]],['discard',()=>state=structuredClone(base)],['factory',()=>state=empty()]]){
+for(const [id,fn] of [['clear',()=>{const saved=state.pages.index?.hotel;delete state.pages[page()];if(saved&&page()==='index')state.pages.index={hotel:saved}}],['discard',()=>state=structuredClone(base)],['factory',()=>{const saved=state.pages.index?.hotel;state=empty();if(saved)state.pages.index={hotel:saved}}]]){
  $(id).onclick=()=>{if(confirm('Изменить черновик? Отменить можно кнопкой «Назад».')){selected='';change(fn,true)}}
 }
 $('send').onclick=()=>{
@@ -207,7 +257,7 @@ try{
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([localStorage.getItem(key+'-old')]));a.download='old.json';a.click()
   })
  }
- state=check(draft&&json(draft.base)===json(base)?draft.state:structuredClone(base))
+ state=draft&&json(draft.base)===json(base)?draft.state:check(structuredClone(base))
  panel();draw();size();say('Выберите элемент на странице')
  $('undo').disabled=$('redo').disabled=true
 }catch(e){say('Не удалось открыть студию. '+e.message);$('send').disabled=true}

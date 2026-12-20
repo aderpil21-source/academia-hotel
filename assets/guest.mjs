@@ -50,8 +50,11 @@ function draw(stay){
    const total=calculate({arrival:stay.from,nights,kind,extra:count===3?'bed':undefined})
    const display=card.parentElement.querySelector('.stay-estimate')||document.createElement('p')
    display.className='stay-estimate'
+   const previous=display.textContent
    display.textContent=count>max?tr('Выберите другую категорию для такого числа гостей'):!total?tr('Расчёт до 366 ночей'):tr('Пример расчёта за номер')+' · '+fmt(stay.from)+' – '+fmt(stay.to)+'\n'+money(total.total)+(count===3?' · '+tr('Дополнительная кровать по запросу'):'')+'\n'+tr('Стоимость и наличие подтвердит сервис бронирования.')
    card.after(display)
+   if(previous&&previous!==display.textContent&&display.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+     display.animate([{opacity:.55,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:230})
    const action=card.parentElement.querySelector('a[href^="'+booking+'"],a[data-compare]')
    if(action){
      if(!action.dataset.caption)action.dataset.caption=action.textContent

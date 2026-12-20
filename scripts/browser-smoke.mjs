@@ -243,6 +243,9 @@ try {
     if(!await wait(()=>doc()?.head?.innerHTML.includes('--navy:#CA0F3E')))return 'color'
     el('undo').click()
     if(!await wait(()=>doc()?.head&&!doc().head.innerHTML.includes('--navy:#CA0F3E')))return 'undo'
+    document.querySelector('[data-tab=hotel]').click()
+    if(el('hotel').querySelectorAll('input[type=number]').length!==3)return 'price periods'
+    if(!el('hotel').textContent.includes('Flight'))return 'film toggle'
     document.querySelector('[data-tab=blocks]').click()
     el('add').click()
     if(!await wait(()=>doc()?.body?.textContent.includes('Новый блок')))return 'block'
@@ -623,6 +626,18 @@ async function translatedJourney(prefix){
  await new Promise(requestAnimationFrame)
  const selector=get('.locale-picker select')
  check(selector?.value===prefix+'index.html'&&selector.options.length===5,'language selector')
+ const film=get('[data-flight]'),player=get('#flight-view video')
+ if(film){
+   check(player&&!player.hasAttribute('src')&&player.preload==='none'&&!film.hidden,'film should wait for click')
+   check(film.offsetWidth&&film.getBoundingClientRect().right<=innerWidth+1,'film button layout')
+   if(!prefix&&innerWidth===390){
+     film.click()
+     check(get('#flight-view').open&&player.src.endsWith('/assets/flight.mp4'),'film open')
+     get('#flight-view button').click()
+     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+     check(!get('#flight-view').open&&!player.hasAttribute('src'),'film close')
+   }
+ }
  check(get('#nav a[href="'+prefix+'rooms.html"]'),'localized link')
  check(document.documentElement.scrollWidth<=innerWidth+1,'home overflow')
  get('#arrive').value='2099-07-05'

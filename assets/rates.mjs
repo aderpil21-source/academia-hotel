@@ -9,6 +9,13 @@ export const rates = {
   federal: {"single":[2500,2500,2500],"double":[5000,5000,5000],"comfort":[5000,5000,5000],"bed":[2500,2500,2500]},
 }
 
+if(typeof document!=='undefined'){
+ const overrides=JSON.parse(document.querySelector('meta[name="hotel-prices"]')?.content||'{}')
+ for(const [key,price] of Object.entries(overrides)){
+   const [plan,kind,n]=key.split('.')
+   if(Object.hasOwn(rates,plan)&&Object.hasOwn(rates[plan],kind)&&/^[012]$/.test(n)&&Number.isSafeInteger(price)&&price>0)rates[plan][kind][n]=price
+ }
+}
 const athletics='Тариф для спортивных команд'
 export const names={
  standard:'Стандартный тариф',base:'Через сервис бронирования',
