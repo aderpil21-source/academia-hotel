@@ -9,14 +9,22 @@ export const rates = {
   federal: {"single":[2500,2500,2500],"double":[5000,5000,5000],"comfort":[5000,5000,5000],"bed":[2500,2500,2500]},
 }
 
-export const names={standard:'Стандартный',base:'Основной',sport20:'Спортивный-20',sport30:'Спортивный-30',delegation:'Делегация',academic:'Сотрудник РАНХиГС, абитуриент РАНХиГС, студент другого вуза',federal:'Командировочный-федеральный'}
-export const menus=['Тариф для абитуриентов','Студент другого вуза','Сотрудник РАНХиГС','Делегация','Спортивный-20','Спортивный-30','Федеральный тариф','Стандартный тариф','Основной тариф','Агентство']
-const sport='Для команд от 15 человек по обращению органа власти или спортивной федерации. Выбор между двумя спортивными тарифами подтвердит гостиница.'
+const athletics='Тариф для спортивных команд'
+export const names={
+ standard:'Стандартный тариф',base:'Через сервис бронирования',
+ sport:athletics,sport20:athletics,sport30:athletics,
+ delegation:'Тариф для делегаций',federal:'Тариф для командировок',
+ Студент:'Тариф для студентов',Абитуриент:'Тариф для абитуриентов',Сотрудник:'Тариф для сотрудников'
+}
+export const menus=[names.Абитуриент,names.Студент,names.Сотрудник,names.delegation,athletics,names.federal,names.standard,names.base,'Для турагентств']
+const sport='Для команд от 15 человек по обращению органа власти или спортивной федерации.'
 export const rules={
- standard:'',base:'Для каналов бронирования. Условия размещения уточните у гостиницы.',
- sport20:sport,sport30:sport,
+ standard:'',base:'Цена при бронировании через сторонний сервис.',
+ sport,sport20:sport,sport30:sport,
  delegation:'От 10 человек. Для делегаций РАНХиГС и иных делегаций по обращению органов власти.',
- academic:'Для абитуриентов Западного филиала РАНХиГС, студентов других вузов и сотрудников Западного филиала на полной ставке без постоянного места жительства в Калининградской области.',
+ Студент:'Для студентов других вузов.',
+ Абитуриент:'Для поступающих в Западный филиал РАНХиГС.',
+ Сотрудник:'Для сотрудников Западного филиала на полной ставке без постоянного места жительства в Калининградской области.',
  federal:'Для сотрудников федеральных органов исполнительной власти в служебной командировке в Калининградской области. Нужна заявка этого органа.'
 }
 export const money=n=>n.toLocaleString('ru-RU')+' ₽'
@@ -46,18 +54,14 @@ export function calculate({arrival,nights=1,plan='standard',kind='double',extra,
 }
 export function identify(q,state){
  if(/обычн[а-я]* (?:турист|групп|гост|командиров)|^обычн(?:ая|ые|ый)$|просто турист|^туристы|^стандарт$|^стандартный(?: |$)|не (?:студент|абитуриент|сотрудник)|без льгот/.test(q))return 'standard'
- if(/спортив|спорткоманд|спортсмен|на сборы|на соревнован|футбольн.*команд|хоккейн.*команд|спорт ?(20|30)/.test(q)||state.topic==='sport'&&/^(20|30)$/.test(q)){
-   const code=q.match(/(?:спортивный|спортивному|спортивного|спорт|тариф) ?(20|30)(?!\d| (?:чел|гост|спортсмен|участник))/)
-   return code?'sport'+code[1]:/^(20|30)$/.test(q)?'sport'+q:'sport'
- }
+ if(/спортив|спорткоманд|спортсмен|на сборы|на соревнован|футбольн.*команд|хоккейн.*команд|спорт ?(20|30)/.test(q))return 'sport'
  if(/делегац|делегат/.test(q))return 'delegation'
- if(/федерал|фоив/.test(q))return 'federal'
- if(/абитур|студен[тч]|поступать|на поступление|под(?:а[втю]|аю|ал|ать).*документ.*(?:ранх|академ)|работаю.*(?:ранх|академ|филиал)|учебный тариф|сотрудник.*(?:ранх|академ|филиал)|ранх.*сотрудник/.test(q))return 'academic'
- if(/основн(?:ой|ому|ого|ым)|канал.*бронир|через (?:агрегатор|островок|яндекс путешеств)/.test(q))return 'base'
+ if(/федерал|фоив|тариф для командировок/.test(q))return 'federal'
+ if(/^(?:я )?сотрудни(?:к|ца)(?:[.!? ]*$| тариф$)|тариф для сотрудник|абитур|студен[тч]|поступать|на поступление|под(?:а[втю]|аю|ал|ать).*документ.*(?:ранх|академ)|работаю.*(?:ранх|академ|филиал)|учебный тариф|сотрудник.*(?:ранх|академ|филиал)|ранх.*сотрудник/.test(q))return 'academic'
+ if(/основн(?:ой|ому|ого|ым)|канал.*бронир|через (?:сервис бронирования|агрегатор|островок|яндекс путешеств)/.test(q))return 'base'
  if(/стандартн(?:ый|ому|ого|ым|ая) тариф|тариф стандартн|^стандартный$|обычный тариф|без скид|обычный гость|я турист/.test(q))return 'standard'
 }
 
-const shortNames={standard:'Стандартный',academic:'Специальный',base:'Основной',sport20:'Спортивный-20',sport30:'Спортивный-30',delegation:'Делегация',federal:'Федеральный'}
 export const units=n=>({one:'ночь',few:'ночи'}[new Intl.PluralRules('ru').select(n)]||'ночей')
 export function departure(s){
  const d=new Date(s.arrival+'T00:00:00Z')
@@ -113,7 +117,7 @@ function invoice(s,plan,rooms){
 export function receipt(s){
  const rooms=allocation(s)
  const standard=invoice(s,'standard',rooms)
- const variants=s.plan==='sport'?['sport20','sport30']:[s.plan||'standard']
+ const key=s.plan==='academic'?s.academicLabel:s.plan
  const lines=[dm(s.arrival)+' – '+dm(departure(s))+' · '+s.nights+' '+units(s.nights),
    (s.count>3||s.split?'Гостей — '+s.count+' · ':'')+rooms.map(([n,k])=>roomNames[k]+(s.count>3||s.split?' × '+n:'')).join(' + ')+(s.extra?' с доп. местом':'')]
  const details=[]
@@ -122,12 +126,16 @@ export function receipt(s){
    lines.push(label+(s.count>3||formula.length>26?'\n':' · ')+formula+money(bill.total))
    details.push(label+'\n'+bill.detail)
  }
- add('Стандартный',standard)
- for(const plan of variants){
-   if(plan==='standard')continue
-   const bill=invoice(s,plan,rooms)
-   const label=plan==='academic'?s.academicLabel||'Специальный':shortNames[plan]
-   add(label,bill)
+ add(names.standard,standard)
+ if(key==='sport'){
+   const low=invoice(s,'sport30',rooms),high=invoice(s,'sport20',rooms)
+   const range=(a,b)=>'от '+money(a)+' до '+money(b)
+   lines.push(athletics+'\n'+range(low.total,high.total))
+   lines.push('Ваша выгода · '+range(standard.total-high.total,standard.total-low.total))
+   details.push(athletics+'\nОт '+money(low.total)+'\n'+low.detail+'\nДо '+money(high.total)+'\n'+high.detail)
+ }else if(key&&key!=='standard'){
+   const bill=invoice(s,s.plan,rooms)
+   add(names[key],bill)
    const saved=standard.total-bill.total
    lines.push(saved>0?'Ваша выгода — '+money(saved):saved<0?'Стандартный дешевле на '+money(-saved):'Стоимость одинакова')
  }
@@ -136,10 +144,8 @@ export function receipt(s){
  else if(s.early||s.late)lines.push('Доплата 50% за каждую услугу включена. По согласованию.')
  if(s.extra)lines.push('Дополнительное место по запросу.')
  if(s.plan&&s.plan!=='standard'){
-   const note=s.plan==='academic'?({'Студент':'Для студентов других вузов.','Абитуриент':'Для абитуриентов Западного филиала.','Сотрудник':'Полная ставка в Западном филиале, без постоянного проживания в области.'}[s.academicLabel]):null
-   if(note)lines.push(note)
-   lines.push('Наличие и условия уточните у администратора.')
-   details.push(rules[s.plan]||sport)
+   lines.push(key==='sport'?'Точную стоимость и наличие мест подтвердит администратор.':'Наличие и условия уточните у администратора.')
+   details.push(rules[key])
  }
  return {text:lines.join('\n'),detail:details.join('\n\n'),total:standard.total}
 }

@@ -1,6 +1,6 @@
-import {attachWeatherBadge} from './weather-badge.mjs?v=concierge-stay-1'
-import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=hotel-sky-1'
-import {departure,units} from './rates.mjs?v=hotel-sky-1'
+import {attachWeatherBadge} from './weather-badge.mjs?v=concierge-live-2'
+import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=concierge-live-2'
+import {departure,units} from './rates.mjs?v=concierge-live-2'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];const menu=$('#menu');menu.onclick=()=>{const v=$('#nav').classList.toggle('open');menu.setAttribute('aria-expanded',v)};$$('#nav a').forEach(a=>a.onclick=()=>{$('#nav').classList.remove('open');menu.setAttribute('aria-expanded','false')});const d=$('#request'),a=$('#arrive'),b=$('#depart'),g=$('#guests');
@@ -151,7 +151,9 @@ quick.setAttribute('aria-label','Подсказки. Листайте по го�
 const reset=document.createElement('button')
 reset.type='button'
 reset.className='chat-reset'
-reset.textContent='Сначала'
+reset.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4v6h6M4 10a8.3 8.3 0 1 1 .8 6"/></svg><span>Сначала</span>'
+reset.setAttribute('aria-label','Сначала')
+reset.title='Начать сначала'
 reset.onclick=()=>send('Сначала')
 $('#chatclose').before(reset)
 let currentPage=0
@@ -500,7 +502,7 @@ function send(value){
  chat.classList.remove('intro')
  welcome.querySelectorAll('button').forEach(button=>button.remove())
  welcome.querySelector('small')?.remove()
- bubble(question,true)
+ const outgoing=bubble(question,true)
  messages.querySelectorAll('.stay-fields').forEach(el=>el.remove())
  const response=bubble(result.text)
  if(result.fields)addStayFields(response,result.fields)
@@ -511,7 +513,7 @@ function send(value){
      const row=document.createElement('div')
      row.textContent=line
      if(result.notice&&line.startsWith(result.notice))row.className='arrival-note'
-     if(line.includes(' = ')||line.startsWith('Ваша выгода'))row.className='stay-total'
+     if(line.includes(' = ')||line.startsWith('Ваша выгода')||line.startsWith('от '))row.className='stay-total'
      response.append(row)
    }
  }
@@ -550,6 +552,12 @@ function send(value){
    response.focus({preventScroll:true})
  }
  messages.scrollTop=Math.min(messages.scrollHeight, response.getBoundingClientRect().top-messages.getBoundingClientRect().top+messages.scrollTop-6)
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   for(const node of [outgoing,response]){
+     node.classList.add('arriving')
+     node.addEventListener('animationend',()=>node.classList.remove('arriving'),{once:true})
+   }
+ }
 }
 $('#chat-form').onsubmit=event=>{event.preventDefault();send(field.value)}
 greet()

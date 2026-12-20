@@ -84,7 +84,7 @@ test('selected tariff and local hints',()=>{
  assert.match(reply('Без парковки',s).text.replace(/\s/g,''),/8700/)
  const saved={...s}
  assert.match(suggest('парко',s).join(' '),/парков/i)
- assert.match(suggest('абитур',s).join(' '),/абитуриента/)
+ assert.match(suggest('абитур',s).join(' '),/абитуриентов/)
  assert.match(suggest('завтракк',s).join(' '),/завтрак/)
  assert.deepEqual(suggest('123456',s),[])
  assert.deepEqual(s,saved)
@@ -170,7 +170,7 @@ test('conditional prices are not standard booking links',()=>{
  for(const q of ['Я студент другого вуза','Спортивная команда','Мы делегация','ФОИВ','Работаю в РАНХиГС'])assert.ok(!reply(q,{}).links.includes('book'),q)
  assert.match(reply('Спортивная команда 12 человек',{}).text,/не подходит/)
  assert.match(reply('Делегация 9 человек',{}).text,/не подходит/)
- assert.match(reply('Я студент РАНХиГС',{}).text,/уточните/)
+ assert.match(reply('Я студент РАНХиГС',{}).text,/администратор/i)
 })
 
 test('group size, dates, eligibility and booking handoff',()=>{
@@ -179,7 +179,7 @@ test('group size, dates, eligibility and booking handoff',()=>{
  assert.doesNotMatch(ask('20 человек').text,/₽/)
  assert.match(ask('Мы студенты').text,/качестве/)
  assert.match(ask('Едем как студенты').text,/вузах/)
- assert.match(ask('Да').text,/дату/)
+ assert.match(ask('Другой вуз').text,/дату/)
  const students=ask('с 5 по 8 июля')
  assert.match(students.text.replace(/\s/g,''),/87000₽/)
  assert.deepEqual(students.links,['call'])
@@ -193,9 +193,9 @@ test('group size, dates, eligibility and booking handoff',()=>{
  assert.deepEqual(reply('Двухместный с 5 июля на 2 ночи',{}).links,['book'])
  assert.deepEqual(confirmed('Один абитуриент с 5 июля на 2 ночи').links,['call'])
  assert.match(confirmed('20 абитуриентов с 23 по 26 декабря','Едем как абитуриенты').text.replace(/\s/g,''),/72000₽/)
- assert.match(confirmed('20 человек делегация на 3 ночи с 5 июля').text,/Делегация/)
+ assert.match(confirmed('20 человек делегация на 3 ночи с 5 июля').text,/для делегаций/)
  assert.match(confirmed('20 студентов с 5 апреля на 3 ночи','Едем как студенты').text.replace(/\s/g,''),/58500₽/)
- assert.match(confirmed('20 спортсменов с 5 по 8 июля').text.replace(/\s/g,''),/136800₽.*120000₽/)
+ assert.match(confirmed('20 спортсменов с 5 по 8 июля').text.replace(/\s/g,''),/от120000₽до136800₽.*от34200₽до51000₽/)
 })
 
 test('a different group starts without previous dates or discounts',()=>{
@@ -214,7 +214,7 @@ test('group formula shows the unit price, rooms and nights',()=>{
  assert.match(bill,/5700₽×10×3=171000₽/)
  assert.match(bill,/2900₽×10×3=87000₽/)
  assert.match(bill,/84000₽/)
- assert.match(confirmed('20 делегатов с 4 по 6 мая').text,/Делегация/)
+ assert.match(confirmed('20 делегатов с 4 по 6 мая').text,/для делегаций/)
 })
 
 function confirmed(...phrases){
@@ -226,7 +226,7 @@ function confirmed(...phrases){
    assert.equal(s.plan,undefined)
  }
  assert.equal(s.question,'eligibility')
- return reply('Да',s)
+ return reply(s.role==='Студент'?'Другой вуз':'Да',s)
 }
 test('group role does not decide the purpose or grant eligibility',()=>{
  for(const start of ['20','Нас 20','20 студентов','Нас 20 студентов другого вуза с 5 по 8 июля','20 абитуриентов','Нас 20 сотрудников РАНХиГС']){
@@ -239,14 +239,14 @@ test('group role does not decide the purpose or grant eligibility',()=>{
    assert.deepEqual(reply('Не уверен',s).links,['call'])
  }
  const first='20 студентов с 5 по 8 июля'
- for(const [button,label] of [['Делегация','Делегация'],['Спортивная команда','Спортивный']]){
+ for(const [button,label] of [['Делегация','для делегаций'],['Спортивная команда','для спортивных команд']]){
    const r=confirmed(first,button)
    assert.ok(r.text.includes(label))
-   assert.doesNotMatch(r.text,/Студент/)
+   assert.doesNotMatch(r.text,/студент/i)
    assert.deepEqual(r.links,['call'])
  }
- assert.match(confirmed(first,'Коллектив','Рабочий коллектив','Сотрудники РАНХиГС').text,/Сотрудник/)
- assert.match(confirmed(first,'Федеральный тариф').text,/Федеральный/)
+ assert.match(confirmed(first,'Коллектив','Рабочий коллектив','Сотрудники РАНХиГС').text,/для сотрудников/)
+ assert.match(confirmed(first,'Федеральный тариф').text,/для командировок/)
 })
 test('uncertainty and mistakes lead to reception and retain the trip without a tariff',()=>{
  for(const correction of ['Нет','Не уверен','Неверная категория','Это не наш тариф','Нет, мы не делегация','Не та категория','Вы ошиблись','У нас смешанная группа']){
@@ -266,8 +266,8 @@ test('uncertainty and mistakes lead to reception and retain the trip without a t
 })
 test('retain confirmed category for dates only, ask again if party changes',()=>{
  const s={}
- for(const q of ['20 студентов','5 июля на 3 ночи','Едем как студенты','Да'])reply(q,s)
- assert.match(reply('А на 4 ночи?',s).text,/Студент/)
+ for(const q of ['20 студентов','5 июля на 3 ночи','Едем как студенты','Другой вуз'])reply(q,s)
+ assert.match(reply('А на 4 ночи?',s).text,/для студентов/)
  assert.equal(reply('Теперь нас 25',s).category,true)
  assert.equal(s.plan,undefined)
  const a={}
@@ -303,17 +303,17 @@ test('late arrival reminder starts at 21:00 local and respects the selected arri
  assert.deepEqual(reply('Нас двое завтра на ночь в 20:59',{}).links,['book'])
 })
 test('tariff carousel offers applicant, student, employee, team, delegation, federal and taxi access',()=>{
- for(const label of menus.filter(x=>x!=='Агентство'))assert.ok(home.includes(label),label)
+ for(const label of menus.filter(x=>x!=='Для турагентств'))assert.ok(home.includes(label),label)
  assert.ok(home.slice(0,2).includes('Тариф для абитуриентов'))
  assert.ok(home.includes('Такси до гостиницы'))
  assert.ok(home.includes('Все тарифы'))
- for(const label of menus.filter(x=>x!=='Агентство')){
+ for(const label of menus.filter(x=>x!=='Для турагентств')){
    const s={}
    const r=reply(label,s)
    assert.deepEqual(r.fields,['count'],label)
-   const size=/Спортивный|Делегация/.test(label)?'20 человек':'2 гостя'
+   const size=/спортивных|делегаций/.test(label)?'20 человек':'2 гостя'
    let next=reply(size,s)
-   if(s.question==='eligibility')next=reply('Да',s)
+   if(s.question==='eligibility')next=reply(s.role==='Студент'?'Другой вуз':'Да',s)
    assert.deepEqual(next.fields,['arrival','nights'],label)
    const rooms=reply('С 5 июля 2099 на три ночи',s)
    assert.equal(s.step,'roomType',label)
@@ -343,7 +343,7 @@ test('applicant tariff asks for date and room, never extends a discount to accom
  assert.doesNotMatch(mixed.text,/₽/)
 })
 test('party limits lead to two actions, exact limits allow eligibility questions',()=>{
- for(const [tariff,min] of [['Делегация',10],['Спортивный-20',15],['Спортивный-30',15]]){
+ for(const [tariff,min] of [['Тариф для делегаций',10],['Тариф для спортивных команд',15]]){
    for(const count of [1,min-1,min]){
      const s={}
      reply(tariff,s)
@@ -357,7 +357,7 @@ test('party limits lead to two actions, exact limits allow eligibility questions
  }
 })
 test('room layout and quantified role maintain the selected tariff',()=>{
- for(const [label,size,room,code] of [['Спортивный-30','15 спортсменов','По двое','sport30'],['Сотрудник РАНХиГС','2 сотрудника','По одному','academic'],['Тариф для абитуриентов','3 абитуриента','Двухместный + одноместный','academic']]){
+ for(const [label,size,room,code] of [['Тариф для спортивных команд','15 спортсменов','По двое','sport'],['Тариф для сотрудников','2 сотрудника','По одному','academic'],['Тариф для абитуриентов','3 абитуриента','Двухместный + одноместный','academic']]){
    const s={}
    for(const q of [label,size,'Да','С 10 января 2099 на три ночи'])reply(q,s)
    const bill=reply(room,s)
@@ -366,4 +366,46 @@ test('room layout and quantified role maintain the selected tariff',()=>{
    assert.ok(bill.quote)
    assert.match(bill.detail,/Одноместный/)
  }
+})
+
+test('university choice never grants other universities’ prices to RANEPA students',()=>{
+ for(const steps of [['Я студент РАНХиГС'],['Я студентка','РАНХиГС'],['Тариф для студентов','2','РАНХиГС'],['Нас 20 студентов РАНХиГС'],['Я учусь в Президентской академии']]){
+   const s={}
+   for(const q of steps)reply(q,s)
+   assert.ok(s.studentReferral,steps.join(', '))
+   for(const q of ['С 5 июля 2099 на три ночи','Сколько стоит?']){
+     const answer=reply(q,s)
+     assert.deepEqual(answer.links,['call'])
+     assert.doesNotMatch(answer.text,/₽/)
+   }
+ }
+ const s={}
+ const question=reply('Я студент',s)
+ for(const label of ['РАНХиГС','Другой вуз'])assert.ok(question.choices.includes(label))
+ assert.equal(reply('Да',s).category,true)
+ assert.equal(s.plan,undefined)
+ reply('Другой вуз',s)
+ const bill=reply('с 5 июля 2099 на 3 ночи',s)
+ assert.match(bill.text.replace(/\s/g,''),/Тарифдлястудентов.*2400₽×3=7200₽/)
+ assert.deepEqual(bill.links,['call'])
+})
+test('each guest sees only their own academic role and relevant terms',()=>{
+ for(const [role,other] of [['студентов',/абитуриент|сотрудник|полная ставка/i],['сотрудников',/студент|абитуриент/i],['абитуриентов',/студент|сотрудник/i]]){
+   const s={}
+   for(const q of ['Тариф для '+role,'1',role==='студентов'?'Другой вуз':'Да','с 5 июля 2099 на две ночи'])reply(q,s)
+   const bill=reply('Одноместный',s)
+   assert.ok(bill.text.includes('Тариф для '+role))
+   assert.doesNotMatch(bill.text+bill.detail,other)
+   assert.deepEqual(bill.links,['call'])
+ }
+})
+test('team price range uses both approved rates and never displays internal tariff codes',()=>{
+ const s={}
+ for(const q of ['Тариф для спортивных команд','20','Да','с 5 июля 2099 на три ночи'])reply(q,s)
+ const bill=reply('По двое',s)
+ assert.deepEqual(bill.links,['call'])
+ assert.match(bill.text.replace(/\s/g,''),/от120000₽до136800₽/)
+ assert.match(bill.detail.replace(/\s/g,''),/10×4000₽×3=120000₽.*10×4560₽×3=136800₽/)
+ const labels=[...home,...menus,...bill.choices,bill.detail,bill.text,...['спорт','команд','студ','сотр'].flatMap(q=>suggest(q))]
+ assert.doesNotMatch(labels.join(' '),/спортивный[- ]?(20|30)|командировочный[- ]федеральный|федеральный тариф|основной тариф/i)
 })

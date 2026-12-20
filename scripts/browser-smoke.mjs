@@ -380,7 +380,7 @@ async function exerciseGuestJourney() {
   await checkPage(2);
   check(select('Едем как студенты').textContent.includes('вузах'),'Student status skipped');
   await checkPage(0);
-  const party=select('Да');
+  const party=select('Другой вуз');
   check(party.textContent.replace(/\s/g,'').includes('87000₽')&&party.querySelector('a[href^="tel:"]')&&!party.querySelector('a[href*="bookonline24"]'),'Group rate or handoff failed');
   check(select('Не та категория').querySelector('a[href^="tel:"]'),'Missing correction handoff');
   check(!julyQuote.includes('₽'),'Month alone produced a price');
@@ -394,9 +394,9 @@ async function exerciseGuestJourney() {
   dates.querySelector('input[name=nights]').value='2';
   dates.querySelector('form').requestSubmit();
   const academic=select('Двухместный');
-  check(academic.textContent.includes('Абитуриент')&&academic.querySelector('a[href^="tel:"]')&&!academic.querySelector('a[href*="bookonline24"]'),'Wrong applicant handoff');
+  check(academic.textContent.includes('для абитуриентов')&&academic.querySelector('a[href^="tel:"]')&&!academic.querySelector('a[href*="bookonline24"]'),'Wrong applicant handoff');
   askGuest('Сначала');
-  select('Делегация');
+  select('Тариф для делегаций');
   const tooSmall=askGuest('9');
   check(tooSmall.textContent.includes('10')&&tooSmall.querySelector('a[href^="tel:"]')&&tooSmall.querySelector('a[href*="bookonline24"]'),'Small group fallback missing');
   askGuest('Сначала');
@@ -462,5 +462,22 @@ async function exerciseDesktopLayout(width) {
   if (prices.join('|') !== expected.join('|') || cards.some(card => !card.getBoundingClientRect().height)) {
     throw new Error('Starting prices are missing at ' + width + 'px');
   }
-  return 'Desktop layout and three starting prices passed at ' + width + 'px';
+  const chat=document.querySelector('#chat')
+  document.querySelector('.chat-launch').click()
+  if(chat.hidden||chat.querySelector('.messages').scrollHeight>chat.querySelector('.messages').clientHeight+1)throw Error('Intro scrolls on desktop')
+  const ask=message=>{
+    chat.querySelector('#chat-input').value=message
+    chat.querySelector('#chat-form').requestSubmit()
+    return chat.querySelector('#messages').lastElementChild
+  }
+  const answer=ask('Я студент')
+  if(chat.offsetHeight!==693||!answer.textContent.includes('РАНХиГС'))throw Error('Desktop chat height or student prompt at '+width)
+  if(matchMedia('(prefers-reduced-motion: no-preference)').matches){
+    if(getComputedStyle(answer).animationName!=='concierge-reply'||getComputedStyle(answer.previousElementSibling).animationName!=='concierge-send')throw Error('Chat transition missing')
+  }else if(getComputedStyle(answer).animationName!=='none')throw Error('Reduced motion ignored')
+  const phone=ask('РАНХиГС')
+  if(!phone.querySelector('a[href="tel:+74012972377"]')||phone.textContent.includes('₽'))throw Error('RANEPA student contact missing')
+  chat.querySelector('.chat-reset').click()
+  chat.querySelector('#chatclose').click()
+  return 'Desktop chat, layout and three starting prices passed at ' + width + 'px';
 }
