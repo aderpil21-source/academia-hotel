@@ -1,0 +1,23 @@
+.trip-tools,.trip-route{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:15px 0}
+.trip-tools button,.trip-heart,.trip-compare button,.trip-board button{font:500 15px/1.3 system-ui;background:white;color:#29345b;border:1px solid #d5dbe6;border-radius:22px;min-height:44px;padding:10px 16px;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
+.trip-heart{display:block;margin-top:12px}
+.trip-heart[aria-pressed=true]{color:#be103d;background:#fff2f5}
+.trip-compare{width:min(720px,94vw);max-width:94vw;max-height:88dvh;overflow:auto;padding:clamp(16px,3vw,30px)}
+.trip-compare>button{float:right}
+.trip-compare h2{font-size:clamp(20px,4vw,28px);overflow-wrap:anywhere}
+.trip-compare article{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:10px;align-items:center;border-top:1px solid #dde1e9;padding:16px 0;overflow-wrap:anywhere}
+.trip-compare article a,.trip-route a{color:#aa1037;text-decoration:underline;text-underline-offset:3px}
+.trip-compare .trip-heart{margin:0;justify-self:start}
+.trip-remember{display:flex;align-items:center;gap:8px;font:400 14px/1.4 system-ui;color:#47516c;min-height:42px;padding:6px;cursor:pointer;grid-column:1/-1}
+.trip-remember input[type=checkbox]{width:18px;height:18px;min-height:18px;accent-color:#29345b;flex-shrink:0}
+.trip-map{background:#eff3f8;border-radius:20px;margin-block:22px;padding:18px;color:#29345b}
+.trip-board{isolation:isolate;position:relative;display:grid;grid-template-columns:1fr 1fr;align-items:center;justify-items:center;gap:26px 8px;padding:26px 0;overflow:hidden}
+.trip-board:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(166deg,transparent 58%,#c2dcec 58% 64%,transparent 64%),linear-gradient(40deg,transparent 40%,white 40% 42%,transparent 42%),linear-gradient(120deg,transparent 48%,white 48% 50%,transparent 50%)}
+.trip-board button:first-child{grid-row:2;grid-column:1/-1}
+.trip-board button:nth-child(2){grid-column:2;grid-row:1}
+.trip-board button:last-child{grid-row:1;grid-column:1}
+.trip-board button[aria-pressed=true]{background:#29345b;color:white}
+.trip-route{justify-content:space-between;margin-bottom:0}
+@media(max-width:600px){.trip-compare article{grid-template-columns:1fr}.trip-compare>button{float:none;margin-bottom:12px}.trip-board button{font-size:13px;padding:9px}}
+@media(prefers-reduced-motion:no-preference){.trip-loading{background:linear-gradient(115deg,#eef1f6 33%,#fcfcff 48%,#eef1f6 65%) 0 0/250% 100%;animation:trip-load 1.6s infinite}@keyframes trip-load{to{background-position:-180% 0}}}
+.metric-choice{color:#29345b;font:15px/1.5 system-ui}.metric-inline{max-width:1120px;padding:20px;margin:auto}.metric-choice p{margin:0 0 10px}.metric-choice a{text-decoration:underline}.metric-choice button{border:1px solid #29345b;background:white;color:#29345b;font:inherit;min-height:44px;padding:8px 18px;border-radius:22px;margin:0 10px 6px 0;cursor:pointer}.metrics-link{color:inherit;font:inherit;padding:0;text-align:left;background:none;border:0;text-decoration:underline;cursor:pointer}

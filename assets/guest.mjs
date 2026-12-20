@@ -12,10 +12,15 @@ window.addEventListener('pageshow',()=>{
  if(select)select.selectedIndex=Array.from(select.options).findIndex(o=>o.defaultSelected)
 })
 const stayKey='akademicheskaya:stay'
+function allowedStay(stay){
+ return stay&&[stay.from,stay.to].every(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x)&&stay.from>=hotelDate()&&stay.to>stay.from&&[1,2,3].includes(stay.count)
+}
 function readStay(){
+ try{const stay=JSON.parse(sessionStorage.getItem(stayKey));if(allowedStay(stay))return stay}catch{}
  try{
-   const stay=JSON.parse(sessionStorage.getItem(stayKey))
-   if(stay&&[stay.from,stay.to].every(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x)))&&stay.from>=hotelDate()&&stay.to>stay.from&&[1,2,3].includes(stay.count))return stay
+   const saved=JSON.parse(localStorage.getItem('hotel:resume'))
+   if(saved?.until>Date.now()&&allowedStay(saved))return saved
+   localStorage.removeItem('hotel:resume')
  }catch{}
 }
 const cards=Array.from(document.querySelectorAll('.room-price'))
@@ -108,6 +113,8 @@ if(imageButton&&viewer){
  bar.innerHTML='<button aria-label="'+tr('Предыдущее фото')+'">‹</button><span aria-live="polite"></span><button aria-label="'+tr('Следующее фото')+'">›</button>'
  viewer.append(bar)
  function show(at){
+   if(active!==at&&picture.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+     picture.animate([{opacity:.55,transform:'translateX('+(at>active?18:-18)+'px)'},{opacity:1,transform:'none'}],{duration:245,easing:'ease-out'})
    active=(at+sources.length)%sources.length
    if(!active&&variants)picture.setAttribute('srcset',variants)
    else picture.removeAttribute('srcset')
@@ -120,6 +127,8 @@ if(imageButton&&viewer){
  viewer.addEventListener('keydown',e=>{
    if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(active+(e.key==='ArrowLeft'?-1:1))}
  })
+ picture.style.touchAction='pan-y pinch-zoom'
+ picture.onpointercancel=()=>{down=undefined}
  picture.onpointerdown=e=>{down=e.clientX;picture.setPointerCapture(e.pointerId)}
  picture.onpointerup=e=>{const delta=e.clientX-down;if(Math.abs(delta)>45)show(active+(delta<0?1:-1))}
  imageButton.onclick=()=>show(0)
@@ -131,4 +140,139 @@ if(imageButton&&viewer){
  const group=document.createElement('div') 
  group.className='room-album'
  imageButton.before(group);group.append(imageButton,open)
+}
+// Guest-controlled shortlist and optional saved search. No reservation or customer data.
+const say=(...words)=>words[['ru','en','de','pl','zh'].indexOf(locale)]
+const key='hotel:rooms',resume='hotel:resume'
+function element(parent,tag,text,cls){
+ const node=document.createElement(tag)
+ if(cls)node.className=cls
+ if(text)node.textContent=text
+ if(tag==='button')node.type='button'
+ parent.append(node)
+ return node
+}
+const roomNames=['Одноместный стандарт','Двухместный стандарт','Двухместный повышенного комфорта'].map(tr)
+const savedLabel=say('Избранное','Favourites','Favoriten','Ulubione','收藏')
+const saveLabel=say('В избранное','Save room','Merken','Zapisz pokój','收藏客房')
+let favourites=[]
+try{
+ const data=JSON.parse(localStorage.getItem(key))
+ if(Array.isArray(data))favourites=categories.filter(k=>data.includes(k))
+}catch{}
+if(cards.length){
+ const buttons=[]
+ const tools=document.createElement('div')
+ tools.className='trip-tools'
+ const anchor=document.querySelector('.stay-picker')||cards[0].closest('.rooms')||cards[0]
+ anchor.after(tools)
+ if(anchor.classList.contains('rooms'))anchor.before(tools)
+ const compare=element(tools,'button',tr('Сравнить номера'))
+ const fav=element(tools,'button')
+ const dialog=element(document.body,'dialog',null,'trip-compare')
+ const close=element(dialog,'button',tr('Закрыть'))
+ close.onclick=()=>dialog.close()
+ const title=element(dialog,'h2')
+ title.id='trip-title';dialog.setAttribute('aria-labelledby',title.id)
+ const rows=element(dialog,'div')
+ const short=element(dialog,'p',null,'muted')
+ let only=false
+ function update(){
+   fav.textContent=savedLabel+' · '+favourites.length
+   for(const [b,k] of buttons){
+     const on=favourites.includes(k)
+     b.textContent=(on?'♥ '+savedLabel:'♡ '+saveLabel)
+     b.setAttribute('aria-pressed',String(on))
+     b.setAttribute('aria-label',b.textContent+' · '+roomNames[categories.indexOf(k)])
+   }
+ }
+ function toggle(k){
+   favourites=favourites.includes(k)?favourites.filter(v=>v!==k):[...favourites,k]
+   try{localStorage.setItem(key,JSON.stringify(favourites))}catch{}
+   update()
+ }
+ for(const [i,card] of cards.entries()){
+   const k=current||categories[i]
+   if(!k)continue
+   const b=element(card.parentElement,'button',null,'trip-heart')
+   b.onclick=()=>toggle(k)
+   buttons.push([b,k])
+ }
+ function render(){
+   rows.replaceChildren()
+   title.textContent=only?savedLabel:tr('Сравнить номера')
+   const stay=readStay()
+   const nights=stay?(Date.parse(stay.to)-Date.parse(stay.from))/86400000:1
+   const count=stay?.count||1
+   short.textContent=stay?[stay.from,stay.to].map(s=>s.split('-').reverse().join('.')).join(' – ')+' · '+tr('Гости')+' '+count:tr('Выбрать даты')
+   for(const [i,k] of categories.entries()){
+     if(only&&!favourites.includes(k))continue
+     const row=element(rows,'article')
+     const link=element(row,'a',roomNames[i]+' ↗')
+     link.href=page(k+'-room.html')
+     const label=tr([ '1 гость','3 гостя','2 гостя'][i])
+     element(row,'span','≥ '+[18,24,28][i]+' m² · '+label)
+     const ok=count<=[1,3,2][i]
+     const total=ok?calculate({arrival:stay?.from,seasonId:0,nights,kind:k,extra:count===3?'bed':undefined}):null
+     element(row,'strong',!ok?tr('Выберите другую категорию для такого числа гостей'):!total?tr('Расчёт до 366 ночей'):(stay?'':say('от ','From ','Ab ','Od ','起价 '))+money(total.total))
+     if(ok&&count===3)element(row,'small',tr('Дополнительная кровать по запросу'))
+     const b=element(row,'button',favourites.includes(k)?'♥ '+savedLabel:'♡ '+saveLabel,'trip-heart')
+     b.setAttribute('aria-pressed',String(favourites.includes(k)))
+     b.onclick=()=>{toggle(k);render();(rows.querySelectorAll('button')[i]||close).focus()}
+   }
+   if(!rows.children.length)element(rows,'p',say('Добавьте номер, нажав ♡','Select ♡ to save a room','Zimmer mit ♡ merken','Wybierz ♡, aby zapisać pokój','点击 ♡ 收藏客房'))
+   else element(rows,'small',tr('Стоимость и наличие подтвердит сервис бронирования.'))
+ }
+ title.after(short)
+ compare.onclick=fav.onclick=e=>{only=e.currentTarget===fav;render();dialog.showModal()}
+ update()
+}
+if(form&&arrival){
+ const box=element(form.parentElement,'label',null,'trip-remember')
+ const choice=element(box,'input');choice.type='checkbox'
+ box.append(say('Запомнить даты и гостей на 7 дней','Remember dates and guests for 7 days','Daten und Gäste 7 Tage merken','Zapamiętaj daty i liczbę osób na 7 dni','保存日期和人数7天'))
+ try{choice.checked=!!localStorage.getItem(resume)}catch{}
+ const persist=()=>{
+   try{
+     if(!choice.checked){localStorage.removeItem(resume);return}
+     if(allowedStay({from:arrival.value,to:departure.value,count:+people.value}))
+       localStorage.setItem(resume,JSON.stringify({from:arrival.value,to:departure.value,count:+people.value,until:Date.now()+604800000}))
+   }catch{choice.checked=false}
+ }
+ choice.onchange=()=>{persist();if(choice.checked)save()}
+ form.addEventListener('change',persist)
+ form.addEventListener('submit',persist)
+}
+for(const img of document.querySelectorAll('.roompic img,.gallery-grid img,.room-image-button img')){
+ if(img.complete)continue
+ img.classList.add('trip-loading')
+ const finish=()=>img.classList.remove('trip-loading')
+ img.addEventListener('load',finish,{once:true});img.addEventListener('error',finish,{once:true})
+}
+const city=document.querySelector('#city .route')
+if(city){
+ const points=[...city.querySelectorAll('.place')]
+ const wrap=document.createElement('div')
+ wrap.className='trip-map';city.before(wrap)
+ const heading=element(wrap,'small',say('Схема города · без масштаба','City diagram · not to scale','Stadtplan · schematisch','Schemat miasta · bez skali','城市示意图 · 非等比例'))
+ const board=element(wrap,'div',null,'trip-board')
+ const output=element(wrap,'div',null,'trip-route')
+ output.setAttribute('aria-live','polite')
+ const pins=[]
+ const hotel='Калининград, Артиллерийская, 62'
+ for(const [i,node] of points.entries()){
+   const name=node.querySelector('b').textContent
+   const pin=element(board,'button',name)
+   pins.push(pin)
+   pin.onclick=()=>{
+     pins.forEach(b=>b.setAttribute('aria-pressed',String(b===pin)))
+     output.replaceChildren()
+     element(output,'span',node.querySelector('p').textContent)
+     const link=element(output,'a',say('Маршрут от гостиницы','Directions from hotel','Route ab Hotel','Trasa z hotelu','从酒店出发')+' ↗')
+     const target=new URL(node.querySelector('a').href).searchParams.get('text')
+     link.href='https://yandex.ru/maps/?rtext='+encodeURIComponent(hotel)+'~'+encodeURIComponent(target)+'&rtt=mt'
+     link.target='_blank';link.rel='noopener noreferrer'
+   }
+ }
+ if(pins.length)pins[0].click()
 }

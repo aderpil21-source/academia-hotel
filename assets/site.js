@@ -345,6 +345,12 @@ function welcomeDate(){
  line.textContent=greeting+'! На какие даты нужен номер в гостинице «Академическая»?'
  welcome.querySelector('.open-calendar').textContent='Сегодня, '+day+' · Выбрать дату'
  example.textContent='Номер на двоих с '+day+' на три ночи'
+ try{
+   const stay=JSON.parse(sessionStorage.getItem('akademicheskaya:stay')||localStorage.getItem('hotel:resume'))
+   const nights=(Date.parse(stay?.to)-Date.parse(stay?.from))/86400000
+   if(stay?.from>=hotelDate()&&(!stay.until||stay.until>Date.now())&&[1,2,3].includes(stay.count)&&nights>=1&&nights<=366&&Number.isInteger(nights))
+     example.textContent=['','Одноместный','Двухместный','Двухместный с дополнительной кроватью'][stay.count]+', '+stay.count+' '+(stay.count===1?'гость':'гостя')+', с '+stay.from.split('-').reverse().join('.')+' на '+nights+' '+units(nights)
+ }catch{}
  example.setAttribute('aria-label','Вставить пример. '+example.textContent)
  welcome.dataset.date=date
 }

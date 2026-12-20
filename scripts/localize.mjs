@@ -243,8 +243,15 @@ export async function localize(dir){
      const social=regions.filter((_,idx)=>idx!==i).map(region=>'<meta property="og:locale:alternate" content="'+region+'">').join('')
      const schema=id==='index'||id==='contacts'?hotelSchema(i):roomMeta[id]?roomSchema(i,id,f,src):id==='gallery'?galleryData(html,i,f):i&&id.startsWith('news-')?localArticle(src,i,f):''
      if(!html.includes('property="og:locale"'))html=html.replace('</head>','<meta property="og:locale" content="'+regions[i]+'"></head>')
-     html=html.replace('</head>',alternates+schema+social+(html.includes('assets/guest.css')?'':'<link rel="stylesheet" href="assets/guest.css?v=world-2">')+'<script type="module" src="assets/guest.mjs?v=flight-1"></script><link rel="stylesheet" href="assets/motion.css?v=1"><script type="module" src="assets/motion.mjs?v=1"></script></head>')
-     .replace('assets/site.js?v=hourly-1','assets/site.js?v=world-1')
+     html=html.replace('</head>',alternates+schema+social+(html.includes('assets/guest.css')?'':'<link rel="stylesheet" href="assets/guest.css?v=world-2">')+'<script type="module" src="assets/guest.mjs?v=trip-2"></script><link rel="stylesheet" href="assets/motion.css?v=1"><script type="module" src="assets/motion.mjs?v=1"></script></head>')
+     .replace('assets/site.js?v=hourly-1','assets/site.js?v=trip-2')
+     if(id!=='feedback'){
+       html=html.replace(/<meta http-equiv="Content-Security-Policy"[^>]+>/,policy=>{
+         const host=' https://mc.yandex.ru'
+         const tagged=policy.replace("script-src 'self'","script-src 'self'"+host).replace("img-src 'self'","img-src 'self'"+host)
+         return tagged.includes('connect-src ')?tagged.replace("connect-src 'self'","connect-src 'self'"+host):tagged.replace("default-src 'self';","default-src 'self'; connect-src 'self'"+host+';')
+       }).replace('</head>','<link rel="stylesheet" href="assets/trip.css?v=2"><script type="module" src="assets/metrics.mjs?v=1"></script></head>')
+     }
      html=publicReviewsAsset(html)
      if(i&&html.includes('id="review-list"'))html=html.replace(/<div [^>]*id="review-list"/,tag=>'<p class="muted">'+rows[363][i]+'</p>'+tag)
      if(f==='feedback.html')html=html.replace('<main>','<main>'+picker(i,f))
