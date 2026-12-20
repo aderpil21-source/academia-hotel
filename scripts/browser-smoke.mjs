@@ -563,6 +563,14 @@ async function checkTranslatedPages(){
  const {join}=await import('node:path')
  const dir=await mkdtemp(join(tmpdir(),'i18n-smoke-'))
  const base=origin
+ // Unlike a normal visit, this fixture fetches every asset for 30 rapid navigations
+ // through one server-side client. Keep these requests below nginx's 30/s limit.
+ let assetSchedule=Promise.resolve()
+ function paceAsset(){
+   const turn=assetSchedule
+   assetSchedule=turn.then(()=>new Promise(resolve=>setTimeout(resolve,55)))
+   return turn
+ }
  const server=createServer(async(req,res)=>{
    const path=req.url.split('?')[0]
    try{
@@ -571,7 +579,9 @@ async function checkTranslatedPages(){
        res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'});res.end(html);return
      }
      if(!/^\/assets\/[a-z0-9._/-]+$/i.test(path)||path.includes('..'))throw Error()
+     await paceAsset()
      const asset=await fetch(base+path)
+     if(!asset.ok)console.error('Translated fixture asset:',asset.status,path)
      res.writeHead(asset.status,{'Content-Type':asset.headers.get('content-type')||'application/octet-stream'})
      res.end(Buffer.from(await asset.arrayBuffer()))
    }catch{res.writeHead(404);res.end()}
