@@ -87,6 +87,44 @@ const tripPages={
   ['Заезд с 14:00, выезд до 12:00. Ранний заезд и поздний выезд согласуйте с администратором. Камера хранения работает круглосуточно.','Check in from 14:00 and check out by 12:00. Ask reception about early arrival or late departure. Luggage storage is open 24 hours.','Check-in ab 14 Uhr, Check-out bis 12 Uhr. Frühere Anreise oder spätere Abreise bitte vorab absprechen. Gepäckaufbewahrung rund um die Uhr.','Zameldowanie od 14:00, wymeldowanie do 12:00. Inne godziny uzgodnij z recepcją. Przechowalnia bagażu jest czynna całą dobę.','14:00起入住，12:00前退房。如需提前入住或延迟退房，请事先与前台确认。全天提供行李寄存服务。'],
   'contacts.html',9]
 }
+function pageHeading(text){return '<h1 style="color:var(--navy);font-size:clamp(28px,4vw,50px);line-height:1.12;letter-spacing:-.035em;margin:0 0 18px;font-weight:620;overflow-wrap:anywhere;text-wrap:balance">'+escape(text)+'</h1>'}
+const travelHeadings={
+ contacts:['Как добраться до гостиницы','Getting to the hotel','Anfahrt zum Hotel','Jak dojechać do hotelu','如何到达酒店'],
+ news:['Что посмотреть в Калининграде и как спланировать поездку','Things to do in Kaliningrad and travel tips','Kaliningrad entdecken und die Reise planen','Co zobaczyć w Kaliningradzie i jak zaplanować podróż','加里宁格勒景点与旅行指南']
+}
+function travelPage(html,id,i){
+ const heading=travelHeadings[id][i]
+ const title=escape((id==='contacts'?heading+' · '+rows[254][i]:heading)+' | '+(i?brand[i]:'Академическая'))
+ const description=escape(id==='contacts'?rows[254][i]+'. '+rows[255][i]+' · +7 (4012) 972-377':
+ ['Что посмотреть в Калининграде в первый день, как подготовиться к командировке и заселению. Советы гостям гостиницы «Академическая».','Plan your first day in Kaliningrad, organise a business trip and prepare for your stay at Hotel Akademicheskaya.','Tipps für den ersten Tag in Kaliningrad, Geschäftsreisen und Ihren Aufenthalt im Hotel Akademicheskaya.','Jak spędzić pierwszy dzień w Kaliningradzie, zaplanować podróż służbową i przygotować się do pobytu w hotelu Akademicheskaya.','加里宁格勒首日游览建议、商务出行及学府酒店入住指南。'][i])
+ return html.replace(/<h2>[^<]+<\/h2>/,pageHeading(heading))
+  .replace(/<title>.*?<\/title>/,'<title>'+title+'</title>')
+  .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*"/g,(_,prefix)=>prefix+description+'"')
+  .replace(/(<meta property="og:title" content=")[^"]*"/g,(_,prefix)=>prefix+title+'"')
+}
+function structured(data){
+ return '<script type="application/ld+json">'+JSON.stringify(data).replaceAll('<','\\u003c')+'</script>'
+}
+function galleryData(html,i,f){
+ const photos=new Map()
+ for(const [tag] of html.matchAll(/<img\b[^>]*>/g)){
+   const src=tag.match(/\bsrc="(assets\/gallery\/\d+\.webp)"/)?.[1]
+   const caption=tag.match(/\balt="([^"]+)"/)?.[1]
+   if(!src||!caption)continue
+   photos.set(src,{'@type':'ImageObject',contentUrl:new URL(src,url(i,f)).href,caption:caption.replaceAll('&amp;','&').replaceAll('&quot;','"')})
+ }
+ if(!photos.size)return ''
+ return structured({'@context':'https://schema.org','@type':'ImageGallery',name:rows[59][i],url:url(i,f),inLanguage:labels[i],about:{'@id':url(0,'index.html')+'#hotel'},image:[...photos.values()]})
+}
+function localArticle(src,i,f){
+ const original=src.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1]
+ if(!original)return ''
+ const article=JSON.parse(original)
+ if(article['@type']!=='Article')return ''
+ const canonical=url(i,f)
+ const summary=src.match(/<p class="intro">([^<]+)/)?.[1]||article.description
+ return structured({...article,headline:dictionary.get(article.headline)?.[i]||article.headline,description:dictionary.get(summary)?.[i]||summary,inLanguage:labels[i],url:canonical,mainEntityOfPage:canonical,publisher:{'@type':'Organization',name:brand[i]}})
+}
 function tripPage(html,id,i){
  const [head,titles,copy,target,label]=tripPages[id]
  const title=escape(titles[i]+' | '+(i?brand[i]:'Академическая'))
@@ -99,7 +137,7 @@ function tripPage(html,id,i){
   '加里宁格勒酒店客房每晚'+rows[46][i]+'。查看房价和照片。三人入住标准双人房可申请加床。'
  ][i]):intro
  const link='<a style="color:var(--navy);text-decoration:underline;text-underline-offset:3px" href="'+file(i,target)+'">'+escape(rows[label][i])+' →</a>'
- const heading='<h1 style="color:var(--navy);font-size:clamp(28px,4vw,50px);line-height:1.12;letter-spacing:-.035em;margin:0 0 18px;font-weight:620;overflow-wrap:anywhere;text-wrap:balance">'+escape(head[i])+'</h1>'
+ const heading=pageHeading(head[i])
  html=html.replace(/<title>.*?<\/title>/,'<title>'+title+'</title>')
   .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*"/g,(_,prefix)=>prefix+description+'"')
   .replace(/(<meta property="og:title" content=")[^"]*"/g,(_,prefix)=>prefix+title+'"')
@@ -150,8 +188,9 @@ export async function localize(dir){
        if(f!=='feedback.html')extra.push('<url><loc>'+canonical+'</loc></url>')
      }
      if(Object.hasOwn(tripPages,id))html=tripPage(html,id,i)
+     if(Object.hasOwn(travelHeadings,id))html=travelPage(html,id,i)
      const social=regions.filter((_,idx)=>idx!==i).map(region=>'<meta property="og:locale:alternate" content="'+region+'">').join('')
-     const schema=id==='index'||id==='contacts'?hotelSchema(i):roomMeta[id]?roomSchema(i,id,f,src):''
+     const schema=id==='index'||id==='contacts'?hotelSchema(i):roomMeta[id]?roomSchema(i,id,f,src):id==='gallery'?galleryData(html,i,f):i&&id.startsWith('news-')?localArticle(src,i,f):''
      if(!html.includes('property="og:locale"'))html=html.replace('</head>','<meta property="og:locale" content="'+regions[i]+'"></head>')
      html=html.replace('</head>',alternates+schema+social+(html.includes('assets/guest.css')?'':'<link rel="stylesheet" href="assets/guest.css?v=world-2">')+'<script type="module" src="assets/guest.mjs?v=world-1"></script></head>')
      .replace('assets/site.js?v=hourly-1','assets/site.js?v=world-1')
