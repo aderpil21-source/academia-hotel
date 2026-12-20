@@ -55,7 +55,7 @@ export async function localize(dir){
 
        if(f!=='feedback.html')extra.push('<url><loc>'+canonical+'</loc></url>')
      }
-     html=html.replace('</head>',alternates+'<link rel="stylesheet" href="assets/guest.css?v=world-1"><script type="module" src="assets/guest.mjs?v=world-1"></script></head>')
+     html=html.replace('</head>',alternates+(html.includes('assets/guest.css')?'':'<link rel="stylesheet" href="assets/guest.css?v=world-2">')+'<script type="module" src="assets/guest.mjs?v=world-1"></script></head>')
      .replace('assets/site.js?v=hourly-1','assets/site.js?v=world-1').replace('assets/reviews.js?v=caption-13','assets/reviews.js?v=world-1')
      if(i&&html.includes('id="review-list"'))html=html.replace(/<div [^>]*id="review-list"/,tag=>'<p class="muted">'+rows[363][i]+'</p>'+tag)
      if(f==='feedback.html')html=html.replace('<main>','<main>'+picker(i,f))
