@@ -1,3 +1,4 @@
+import {protectSite} from './protect-site.mjs'
 import {localize} from './localize.mjs'
 import {copyWeather} from './publish-weather.mjs'
 import {pruneGallery} from './gallery-filter.mjs'
@@ -63,6 +64,7 @@ await pruneGallery(output)
   }
   if ((await readdir(output)).includes("index.html") && (await readdir(join(output,"assets"))).includes("studio.json")) await buildDesign(output);
   await localize(output)
+  if(newsroom)await protectSite(output)
   console.log('Public site built with same-origin review snapshot');
 }
 

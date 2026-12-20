@@ -67,6 +67,18 @@ export class StudioSession{
  }
 }
 export default {async fetch(req,env){
+ const result=await handle(req,env)
+ const response=new Response(result.body,result)
+ const h=response.headers
+ h.set('Strict-Transport-Security','max-age=31536000')
+ h.set('X-Content-Type-Options','nosniff')
+ h.set('Permissions-Policy','camera=(), microphone=(), geolocation=()')
+ if(!h.has('Referrer-Policy'))h.set('Referrer-Policy','same-origin')
+ if(!h.has('X-Frame-Options'))h.set('X-Frame-Options','DENY')
+ if(!h.has('Content-Security-Policy')&&!h.get('Content-Type')?.includes('text/html'))h.set('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+ return response
+}}
+async function handle(req,env){
  if(!['GET','HEAD'].includes(req.method)&&req.headers.get('Sec-Fetch-Site')==='cross-site')return page(403)
  let grant
  let stage=1
@@ -173,4 +185,4 @@ export default {async fetch(req,env){
  }
  return serve(req,{ASSETS:env.ASSETS},{role:'owner',sub:String(owner)})
  }catch{return page(503,'Сервис временно недоступен. Код S'+stage+start)}
-}}
+}
