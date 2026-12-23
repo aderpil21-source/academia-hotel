@@ -631,22 +631,93 @@ function winterOffer(){
   if(!hero || !a || !b || !g) return
   const start='2026-12-24', end='2027-01-10'
   if(hotelDate()>end) return
+
+  const grid=hero.querySelector('.hero-grid'), normal=grid.querySelector('.hero-copy'), photo=grid.querySelector('.hero-photo')
   const words={
-    ru:['Новогоднее предложение','24 декабря — 10 января','Двухместный стандарт для двоих','3 900 ₽ за ночь','Скидка 1 800 ₽','Выбрать даты'],
-    en:['New Year offer','24 Dec – 10 Jan','Standard double for two','₽3,900 per night','Save ₽1,800','Choose dates'],
-    de:['Neujahrsangebot','24. Dez. – 10. Jan.','Standard-Doppelzimmer für zwei','3.900 ₽ pro Nacht','1.800 ₽ sparen','Daten wählen'],
-    pl:['Oferta noworoczna','24 gru – 10 sty','Pokój standardowy dla dwojga','3 900 ₽ za noc','Oszczędzasz 1 800 ₽','Wybierz daty'],
-    zh:['新年特惠','12月24日 至 1月10日','标准双人间 · 两人入住','每晚 3,900 ₽','立省 1,800 ₽','选择日期']
+    ru:['Новый год в Калининграде','24 декабря — 10 января','Двухместный стандарт для двоих','3 900 ₽','за ночь','Скидка 1 800 ₽ за ночь','Выбрать даты','О гостинице','Пауза','Продолжить'],
+    en:['New Year in Kaliningrad','24 Dec – 10 Jan','Standard double for two','₽3,900','per night','Save ₽1,800 per night','Choose dates','Our hotel','Pause','Play'],
+    de:['Neujahr in Kaliningrad','24. Dez. – 10. Jan.','Standard-Doppelzimmer für zwei','3.900 ₽','pro Nacht','1.800 ₽ pro Nacht sparen','Daten wählen','Hotel','Pause','Weiter'],
+    pl:['Nowy Rok w Kaliningradzie','24 gru – 10 sty','Pokój standardowy dla dwojga','3 900 ₽','za noc','Oszczędzasz 1 800 ₽ za noc','Wybierz daty','Hotel','Pauza','Wznów'],
+    zh:['在加里宁格勒迎新年','12月24日 至 1月10日','标准双人间 · 两人入住','3,900 ₽','每晚','每晚立省 1,800 ₽','选择日期','酒店介绍','暂停','播放']
   }
-  const [title,dates,room,price,saving,action]=words[document.documentElement.lang.split('-')[0]]||words.ru
-  const panel=document.createElement('aside')
-  panel.className='winter-offer'
-  panel.setAttribute('aria-label',title)
-  panel.innerHTML=`<div class="wrap winter-row"><span aria-hidden="true" class="winter-star">❄︎</span><div><strong>${title}</strong><small>${dates}</small></div><div><strong>${price}</strong><small>${room}</small></div><b>${saving}</b><button type="button">${action} <span aria-hidden="true">→</span></button></div>`
-  hero.before(panel)
+  const [title,dates,room,price,night,saving,action,hotel,pause,play]=words[document.documentElement.lang.split('-')[0]]||words.ru
+  const panel=document.createElement('div'), controls=document.createElement('div')
+  panel.className='hero-copy festive'
+  panel.innerHTML=`<div class="festive-date"><span aria-hidden="true">✦</span> ${dates}</div><h2>${title}</h2><div class="festive-room">${room}</div><div class="festive-price">${price} <small>${night}</small></div><div class="festive-save">${saving}</div><button type="button" class="btn">${action} <span aria-hidden="true">→</span></button>`
+  controls.className='festive-tabs'
+  controls.innerHTML=`<button aria-label="${title}"></button><button aria-label="${hotel}"></button><button></button>`
+  const [offer,base,toggle]=controls.children
+  const scene=document.createElement('div')
+  scene.className='festive-scene'
+  scene.setAttribute('aria-hidden','true')
+  const canvas=document.createElement('canvas')
+  scene.append(canvas)
+  photo.append(scene)
+  grid.append(panel,controls)
+  hero.classList.add('winter-show')
+  const motion=matchMedia('(prefers-reduced-motion: reduce)')
+  let active=true,paused=motion.matches,tick,frame,last=0,visible=true
+  const ctx=canvas.getContext('2d')
+  const flakes=Array.from({length:230},()=>({x:Math.random(),y:Math.random(),z:Math.random()**3,w:Math.random()*6.28}))
+  function snow(now){
+    if(!ctx||!active||!visible||document.hidden||paused)return
+    frame=requestAnimationFrame(snow)
+    if(now-last<33)return
+    const dt=Math.min(.06,(now-last)/1000)
+    last=now
+    const w=scene.clientWidth,h=scene.clientHeight
+    if(!w||!h)return
+    const scale=Math.min(2,window.devicePixelRatio||1)
+    if(canvas.width!==Math.round(w*scale)||canvas.height!==Math.round(h*scale)){
+      canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale)
+      ctx.setTransform(scale,0,0,scale,0,0)
+    }
+    ctx.clearRect(0,0,w,h)
+    for(const f of flakes.slice(0,Math.min(230,Math.round(w*h/1600)+38))){
+      f.x=(f.x+dt*(6+f.z*19+Math.sin(now*.001+f.w)*12)/w+1)%1
+      f.y=(f.y+dt*(18+f.z*73)/h)%1
+      const x=f.x*(w+16)-8,y=f.y*(h+16)-8,r=.7+f.z**2*4.8
+      const glow=ctx.createRadialGradient(x,y,0,x,y,r)
+      glow.addColorStop(0,'rgba(255,255,255,'+(.82-f.z*.38)+')')
+      glow.addColorStop(1,'rgba(245,249,255,0)')
+      ctx.fillStyle=glow;ctx.fillRect(x-r,y-r,2*r,2*r)
+    }
+  }
+  function render(){
+    clearTimeout(tick);cancelAnimationFrame(frame)
+    hero.classList.toggle('winter-active',active)
+    normal.inert=active;panel.inert=!active
+    offer.setAttribute('aria-pressed',String(active));base.setAttribute('aria-pressed',String(!active))
+    toggle.setAttribute('aria-label',paused?play:pause)
+    toggle.textContent=paused?'▶':'Ⅱ'
+    if(paused||!visible||document.hidden)return
+    if(!motion.matches&&active)frame=requestAnimationFrame(snow)
+    tick=setTimeout(()=>{if(!grid.querySelector('.hero-copy:focus-within'))active=!active;render()},10000)
+  }
+  offer.onclick=()=>{active=true;render()}
+  base.onclick=()=>{active=false;render()}
+  toggle.onclick=()=>{paused=!paused;render()}
+  const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;render()})
+  observer.observe(hero)
+  document.addEventListener('visibilitychange',render)
+  let touch
+  const swipeStart=e=>{touch=e.touches[0]}
+  const swipeEnd=e=>{
+    const p=e.changedTouches[0]
+    if(touch&&Math.abs(touch.clientX-p.clientX)>Math.max(55,Math.abs(touch.clientY-p.clientY)*1.5)){active=!active;render()}
+    touch=null
+  }
+  grid.addEventListener('touchstart',swipeStart,{passive:true})
+  grid.addEventListener('touchend',swipeEnd)
+  render()
   function expire(){
     if(hotelDate()<=end)return false
-    panel.remove()
+    paused=true;observer.disconnect();clearTimeout(tick);cancelAnimationFrame(frame)
+    document.removeEventListener('visibilitychange',render)
+    grid.removeEventListener('touchstart',swipeStart);grid.removeEventListener('touchend',swipeEnd)
+    normal.inert=false
+    hero.classList.remove('winter-show','winter-active')
+    panel.remove();controls.remove();scene.remove()
     clearInterval(timer)
     window.removeEventListener('pageshow',expire)
     return true
