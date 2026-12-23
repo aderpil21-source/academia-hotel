@@ -1,4 +1,4 @@
-import {identify,receipt,rates,menus,names,pricePlan} from './rates.mjs?v=concierge-live-4'
+import {identify,receipt,rates,menus,names,pricePlan} from './rates.mjs?v=winter26'
 import {hotelDate, nextDate} from './booking-dates.mjs'
 
 const months='января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ')
@@ -338,7 +338,7 @@ function quote(q,state,say,ask){
  const choices=s.count>3?['По двое','По одному','Повышенный комфорт']:s.count===3?['Обычная кровать','Раскладная кровать','Без допместа']:['Двухместный стандарт','Повышенный комфорт',s.parking?'Без парковки':'Добавить парковку']
  const bill=receipt(s)
  const notice=arrivalNotice(s.arrival,s.requestedTime)
- const links=special?['call']:[s.count>3||s.split?'groupBook':'book',...(notice?['call']:[])]
+ const links=special?['call']:[s.count>3||s.split?'groupBook':'book',...(notice||bill.mixed?['call']:[])]
  const text=notice?bill.text.replace(/\nНаличие и условия уточните у администратора\.$/,'')+'\n'+notice+(special?' Уточните также наличие мест и условия тарифа.':''):bill.text
  return {...say(text,links,[...(s.count>3?['Не та категория']:[]),'Изменить даты','Изменить число гостей',...choices,'Все тарифы'],'room'),detail:bill.detail,quote:true,notice}
 }
@@ -358,6 +358,10 @@ export function reply(raw, state = {}) {
    state.topic=topic
    if(!links.includes('book')&&!links.includes('groupBook')&&!links.includes('call')&&/уточн|согласу|свяжит|администратор|проверит|стойк/.test(text))links=[...links,'call']
    return {text,links,choices}
+ }
+ if((/(?:новогод|новый год|новому году|нового года)/.test(q)&&!/[0-9]|студент|абитуриент|сотрудник|команд|делегац|парков|такси|завтрак|отмен|заезд|выезд|двои|гостя|гостей/.test(q)&&/скид|акци|тариф|стоит|предлож|цен|брон/.test(q)||/^(?:новогодн(?:ий тариф|ее предложение|яя акция|ие скидки|ие тарифы)|акция|скидки|новый год|тариф на новый год)[?!. ]*$/.test(q))&&hotelDate()<='2027-01-10'){
+   const next=reply('Рассчитать стоимость',state)
+   return {...next,text:'С 24 декабря по 10 января двухместный стандарт для двоих стоит 3 900 ₽ за ночь. Ваша выгода — 1 800 ₽.\n'+next.text}
  }
  const ask = (text,choices=home) => say(text,contact,choices)
  if (/^(сначала|главное меню|меню|начать заново|сброс)[!. ]*$/.test(q)) {

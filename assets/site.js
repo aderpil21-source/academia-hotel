@@ -1,8 +1,8 @@
 import {attachWeatherBadge} from './weather-badge.mjs?v=world-1'
 import {tr,international,page} from './locale.mjs'
-import {startGuestChat} from './international.mjs'
-import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=greeting-hours-1'
-import {departure,units} from './rates.mjs?v=concierge-live-4'
+import {startGuestChat} from './international.mjs?v=winter26'
+import {reply,home,suggest,greetingAt,arrivalNotice} from './concierge.mjs?v=winter26'
+import {departure,units} from './rates.mjs?v=winter26'
 import { hotelDate, nextDate } from './booking-dates.mjs';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];const menu=$('#menu');menu.onclick=()=>{const v=$('#nav').classList.toggle('open');menu.setAttribute('aria-expanded',v)};$$('#nav a').forEach(a=>a.onclick=()=>{$('#nav').classList.remove('open');menu.setAttribute('aria-expanded','false')});const d=$('#request'),a=$('#arrive'),b=$('#depart'),g=$('#guests');
@@ -372,7 +372,7 @@ function greet(){
  welcomeDate()
  messages.replaceChildren(welcome)
  messages.scrollTop=0
- prompts(home)
+ prompts(hotelDate()<='2027-01-10'?[home[0],'Новогодний тариф',...home.slice(1)]:home)
 }
 function refreshToday(){
  if(!chat.hidden&&chat.classList.contains('intro'))welcomeDate()
@@ -658,7 +658,17 @@ function winterOffer(){
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
   let active=true,paused=motion.matches,tick,frame,last=0,visible=true
   const ctx=canvas.getContext('2d')
-  const flakes=Array.from({length:230},()=>({x:Math.random(),y:Math.random(),z:Math.random()**3,w:Math.random()*6.28}))
+  const flakes=Array.from({length:440},(_,i)=>{
+    const z=i%18===0?.85+Math.random()*.15:Math.random()**1.7*.8
+    return {x:Math.random(),y:Math.random(),z,w:Math.random()*6.28,speed:.7+Math.random()*.65,r:(.5+z**2.5*8)*(.65+Math.random()*.7)}
+  })
+  const crystals=Array.from({length:4},(_,i)=>{
+    const tile=document.createElement('canvas');tile.width=tile.height=48
+    const pen=tile.getContext('2d'),glow=pen.createRadialGradient(24,24,0,24,24,24)
+    glow.addColorStop(0,'#fff');glow.addColorStop([.55,.38,.2,.08][i],'rgba(248,251,255,'+[.94,.83,.68,.45][i]+')')
+    glow.addColorStop(1,'rgba(239,247,255,0)')
+    pen.fillStyle=glow;pen.fillRect(0,0,48,48);return tile
+  })
   let seconds=0
   function street(w,h,t){
     const scale=Math.max(w/560,h/700)
@@ -666,21 +676,25 @@ function winterOffer(){
     ctx.translate((w-560*scale)/2,(h-700*scale)*.65)
     ctx.scale(scale,scale)
     // Project the wind-driven tricolour onto the original flagpole.
-    const sky=ctx.createLinearGradient(202,0,243,0)
-    sky.addColorStop(0,'#1b408a');sky.addColorStop(1,'#1a418d')
+    const sky=ctx.createLinearGradient(202,218,235,251)
+    sky.addColorStop(0,'#1a3e86');sky.addColorStop(1,'#1d448f')
     ctx.fillStyle=sky;ctx.fillRect(202,218,36,32)
-    const wind=t*3.2+.65*Math.sin(t*1.6)
-    const length=29+1.6*Math.sin(t*2)
-    for(let i=0;i<60;i++){
-      const u=i/60,phase=u*6.2-wind
-      const x=202+i*length/60,y=220+u*7+u*(2.5*Math.sin(phase)+1.2*Math.sin(phase*1.6))
-      const band=7.6-.8*u+.3*Math.cos(phase)
-      for(let j=0;j<3;j++){
-        ctx.fillStyle=['#fffaff','#103fa4','#d51b25'][j]
-        ctx.fillRect(x,y+j*band,length/60+.45,band+.35)
-      }
-      ctx.fillStyle='rgba(12,21,57,'+(.12+.11*Math.cos(phase))+')'
-      ctx.fillRect(x,y,length/60+.45,band*3)
+    const wind=t*4.4+.68*Math.sin(t*1.7)
+    const gust=.65+.26*Math.sin(t*1.94)+.09*Math.sin(t*3.1)
+    function cloth(u,v){
+      const theta=u*8.6-wind+v*.9
+      const curl=Math.sin(theta)+.33*Math.sin(theta*2.15+.6*v)
+      return [202+u*(28+3*gust)+u*(1.15*Math.sin(theta+.8)+v*1.7),
+        220.1+v*22.2+u*(10-6*gust)+u*(2.9*curl+1.6*Math.sin(2.3*t+u*5+v*.4))-.7*u*v]
+    }
+    const colors=[[248,249,255],[18,62,171],[217,27,42]]
+    for(let i=0;i<42;i++)for(let j=0;j<9;j++){
+      const u=i/42,v=j/9,theta=u*8.6-wind+v*.9
+      const shade=.91+.105*Math.cos(theta)+.075*Math.sin(theta*2.15+.6*v)+.03*Math.sin(theta*4)
+      const rgb=colors[Math.floor(j/3)].map(c=>Math.round(c*shade))
+      ctx.fillStyle='rgb('+rgb.join(',')+')'
+      ctx.beginPath();ctx.moveTo(...cloth(u,v));ctx.lineTo(...cloth(u+.031,v))
+      ctx.lineTo(...cloth(u+.031,v+.138));ctx.lineTo(...cloth(u,v+.138));ctx.closePath();ctx.fill()
     }
     const ink='#191b28'
     function line(color,width,...p){
@@ -695,14 +709,14 @@ function winterOffer(){
     function guest(x,y,dir,coat,pose,size=1,phase=0){
       ctx.save();ctx.translate(x,y);ctx.scale(dir*size,size)
       const walk=pose==='walk'||pose==='phone',step=walk?Math.sin(phase):0
-      const sway=walk?-.48*Math.abs(step):.22*Math.sin(2*t+x)
+      const sway=walk?-.48*Math.abs(step):.48*Math.sin(2*t+x)
       oval('#34304850',-2,.2,6,1)
       for(const side of [-1,1]){
         const stride=side*(walk?3*step:1.55)
         const lift=walk?Math.max(0,side*Math.cos(phase))*1.15:0
         line(ink,1.65,side*.6,-8+sway,stride*.55+lift,-4,stride,-.8-lift,stride+.8,-.7-lift)
       }
-      ctx.translate(0,sway)
+      ctx.translate(0,sway);ctx.rotate(walk?.025*Math.sin(phase):.045*Math.sin(t*1.7+x))
       line(coat,4.6,0,-13,.1,-7.7)
       line('#10142465',1.2,-1,-12,-1.2,-7)
       oval('#ba856e',.3,-16.5,1.6,2)
@@ -717,6 +731,8 @@ function winterOffer(){
         line(coat,1.8,1,-13,3,-11,4,-12-4*raised)
         line(ink,1.6,4,-13-4*raised,4,-11-4*raised)
         if(t%4.33>.94&&t%4.33<1.04)oval('#fff8d8',5,-16,1.4,1.4)
+      }else if(pose==='pose'){
+        const wave=Math.sin(t*4.3);line(coat,1.8,1,-13,4,-15,4+2*wave,-19)
       }else if(typeof pose==='number'){
         const reach=Math.exp(-((pose-.11)**2)/.024)
         line(coat,1.8,1,-13,-1+4*reach,-10-4*reach,-3+8*reach,-9-7*reach)
@@ -724,8 +740,13 @@ function winterOffer(){
       ctx.restore()
     }
     const turn=t%5.6,half=turn%2.8
+    guest(44+t*8,479,1,'#543535','phone',.74,t*5.9)
+    guest(211-t*5,488,-1,'#484757','walk',.83,t*4.1)
+    guest(281-t*7.5,518,-1,'#7c5240','walk',.9,t*4.8)
+    guest(270-t*7.5,520,-1,'#252432','walk',.92,t*4.85+1.2)
+    guest(330+t*8,514,1,'#303a47','walk',.87,t*5.2)
     guest(109+t*6,482,1,'#36364a','walk',.84,t*5.7)
-    guest(476-t*8,536,-1,'#574235','phone',1,t*4.5)
+    guest(504-t*7,540,-1,'#574235','phone',1,t*4.5)
     guest(255,535,1,'#1e2b43','photo',1)
     guest(307,535,-1,'#935143','pose',.97)
     guest(367,554,1,'#842d3c',turn,.92)
@@ -737,7 +758,7 @@ function winterOffer(){
   function snow(now){
     if(!ctx||!active||!visible||document.hidden||paused)return
     frame=requestAnimationFrame(snow)
-    if(now-last<33)return
+    if(now-last<15)return
     const dt=Math.min(.06,(now-last)/1000)
     last=now
     const w=scene.clientWidth,h=scene.clientHeight
@@ -750,15 +771,17 @@ function winterOffer(){
     ctx.clearRect(0,0,w,h)
     seconds=(seconds+dt)%12
     street(w,h,seconds)
-    for(const f of flakes.slice(0,Math.min(230,Math.round(w*h/1600)+38))){
-      f.x=(f.x+dt*(6+f.z*19+Math.sin(now*.001+f.w)*12)/w+1)%1
-      f.y=(f.y+dt*(18+f.z*73)/h)%1
-      const x=f.x*(w+16)-8,y=f.y*(h+16)-8,r=.7+f.z**2*4.8
-      const glow=ctx.createRadialGradient(x,y,0,x,y,r)
-      glow.addColorStop(0,'rgba(255,255,255,'+(.82-f.z*.38)+')')
-      glow.addColorStop(1,'rgba(245,249,255,0)')
-      ctx.fillStyle=glow;ctx.fillRect(x-r,y-r,2*r,2*r)
+    const gust=9+7*Math.sin(now*.00194)+3*Math.sin(now*.0031)
+    const count=Math.min(440,Math.round(w*h/1020)+76)
+    for(let i=0;i<count;i++){
+      const f=flakes[i],phase=now*.001*f.speed+f.w
+      f.x=(f.x+dt*((.55+f.z*2.2)*gust+Math.sin(phase*1.8)*12)/(w+32)+1)%1
+      f.y=(f.y+dt*((16+f.z*92)*f.speed+4*Math.cos(phase*2))/(h+32))%1
+      const x=f.x*(w+32)-16,y=f.y*(h+32)-16,r=f.r
+      ctx.globalAlpha=(.73+.19*Math.sin(phase*2.4))*(f.z>.82?.54:1)
+      ctx.drawImage(crystals[Math.floor(f.z*3.99)],x-r,y-r,2*r,2*r*(1.06+.21*Math.sin(phase*3)))
     }
+    ctx.globalAlpha=1
   }
   function render(){
     clearTimeout(tick);cancelAnimationFrame(frame)

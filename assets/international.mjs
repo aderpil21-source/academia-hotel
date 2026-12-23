@@ -1,7 +1,8 @@
-import {calculate} from './rates.mjs?v=concierge-live-4'
+import {calculate,festiveStay} from './rates.mjs?v=winter26'
 import {tr,page,booking,locale} from './locale.mjs'
 import {hotelDate,nextDate} from './booking-dates.mjs'
 
+const festiveTitle={en:'New Year offer',de:'Neujahrsangebot',pl:'Oferta noworoczna',zh:'新年特惠'}[locale]
 export function startGuestChat(chat,actions){
  const log=chat.querySelector('.messages'),field=chat.querySelector('#chat-input'),quick=chat.querySelector('.quick')
  const form=chat.querySelector('#chat-form'),welcome=log.firstElementChild
@@ -137,9 +138,9 @@ export function startGuestChat(chat,actions){
      const sum=(p,opts)=>rooms.reduce((total,[qty,k])=>total+qty*calculate({plan:p,count,kind:k,...opts}).total,0)
      const stay={arrival:a.value,nights}
      const counts=calculate(stay).counts
-     const formula=p=>counts.flatMap((n,seasonId)=>n?[money(sum(p,{seasonId}))+' × '+n]:[]).join(' + ')+' = '+money(sum(p,stay))
+     const formula=p=>p==='standard'&&festiveStay(stay.arrival,nights)?money(sum(p,stay)/nights)+' × '+nights+' = '+money(sum(p,stay)):counts.flatMap((n,seasonId)=>n?[money(sum(p,{seasonId}))+' × '+n]:[]).join(' + ')+' = '+money(sum(p,stay))
      const saving=sum('standard',stay)-sum(plan,stay)
-     const lines=[rooms.map(([qty,k])=>qty+' × '+kinds[k]).join(' + '),tr('Тариф «Стандартный»'),formula('standard'),title,formula(plan)]
+     const lines=[rooms.map(([qty,k])=>qty+' × '+kinds[k]).join(' + '),festiveStay(stay.arrival,nights)?festiveTitle:tr('Тариф «Стандартный»'),formula('standard'),title,formula(plan)]
      if(saving>0)lines.push(local('You save','Sie sparen','Oszczędzasz','节省')+' '+money(saving))
      if(saving<0)lines.push(tr('Тариф «Стандартный»')+' −'+money(-saving))
      if(a.value===hotelDate()&&+new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kaliningrad',hour:'2-digit',hourCycle:'h23'}).format(new Date())>=21)lines.push(tr('Поздний заезд. Пожалуйста, сообщите администратору время прибытия.'))
@@ -211,7 +212,7 @@ export function startGuestChat(chat,actions){
        const guests=+g.value
        const fmt=d=>d.split('-').reverse().join('.')
        const money=n=>n.toLocaleString(locale)+' ₽'
-       result.textContent=tr('Тариф «Стандартный»')+' · '+fmt(a.value)+' – '+fmt(b.value)
+       result.textContent=(guests!==3&&festiveStay(a.value,nights)?festiveTitle:tr('Тариф «Стандартный»'))+' · '+fmt(a.value)+' – '+fmt(b.value)
        function add(label,url){
          const link=document.createElement('a')
          link.textContent=label;link.href=url;result.append(link)
@@ -225,7 +226,7 @@ export function startGuestChat(chat,actions){
            if(guests>max)continue
            const options={kind,extra:guests===3?'bed':undefined}
            const bill=calculate({...options,arrival:a.value,nights})
-           const parts=bill.counts.flatMap((n,seasonId)=>n?[money(calculate({...options,seasonId}).total)+' × '+n]:[])
+           const parts=(!options.extra&&festiveStay(a.value,nights))?[money(bill.total/nights)+' × '+nights]:Array.from(Array.from({length:nights},(_,index)=>calculate({...options,arrival:new Date(Date.parse(a.value)+index*86400000).toISOString().slice(0,10)}).total).reduce((map,p)=>map.set(p,(map.get(p)||0)+1),new Map()),([p,n])=>money(p)+' × '+n)
            result.append('\n'+tr(label)+'\n'+parts.join(' + ')+' = '+money(bill.total))
          }
          if(guests===3)result.append('\n'+tr('Дополнительная кровать по запросу'))

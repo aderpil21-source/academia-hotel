@@ -46,22 +46,31 @@ export function season(iso){
  if(md>='12-24'||md<='01-10'||(md>='05-01'&&md<='10-15'))return 2
  return md<'03-01'||md>='11-16'?0:1
 }
+const winterPrices={single:3250,double:3900,comfort:4700}
+export function festiveStay(arrival,nights){
+ return !!arrival && arrival>='2026-12-24' && arrival<='2027-01-10' && nights>0 && departure({arrival,nights})<='2027-01-11'
+}
 export function calculate({arrival,nights=1,plan='standard',kind='double',extra,parking,early,late,seasonId,count}){
- const row=rates[pricePlan(plan,count)]
+ const winter=plan==='standard'&&!extra&&festiveStay(arrival,nights)
+ const base=rates[pricePlan(plan,count)]
+ const row=winter&&winterPrices[kind]?{...base,[kind]:Array(3).fill(winterPrices[kind])}:base
  if(!row?.[kind]||!Number.isInteger(nights)||nights<1||nights>366)return null
  if(extra&&(kind!=='double'||!row[extra]))return null
  const counts=[0,0,0]
+ let jan11=false
  const date=arrival?new Date(arrival+'T00:00:00Z'):null
 
  for(let i=0;i<nights;i++){
    const day=date?.toISOString().slice(0,10)
 
+   if(day==='2027-01-11'&&plan==='standard'&&kind==='double')jan11=true
    counts[day?season(day):seasonId??0]++
    if(date)date.setUTCDate(date.getUTCDate()+1)
  }
  const sum=prices=>prices.reduce((s,p,i)=>s+p*counts[i],0)
- const room=sum(row[kind]),bed=extra?sum(row[extra]):0,car=parking?300*nights:0
+ const room=sum(row[kind])+(jan11?2800-row.double[0]:0),bed=extra?sum(row[extra]):0,car=parking?300*nights:0
  const half=early||late?new Set(counts.flatMap((n,i)=>n?[row[kind][i]]:[])):new Set()
+ if(jan11&&(early||late)){if(counts[0]===1)half.delete(row.double[0]);half.add(2800)}
  const fee=half.size===1?[...half][0]/2:0
  return {room,bed,car,counts,fee,uncertain:half.size>1,total:room+bed+car+fee*(Number(!!early)+Number(!!late))}
 }
@@ -89,9 +98,11 @@ function allocation(s){
  return [[pairs,s.kind],[s.count-2*pairs,'single']].filter(([n])=>n)
 }
 // Group adjacent nights only when their actual prices match.
-function invoice(s,plan,rooms){
- const prices=rates[plan], runs=[]
+function invoice(s,plan,rooms,winter=false){
+ const prices=winter?Object.fromEntries(Object.entries(winterPrices).map(([k,v])=>[k,[v,v,v]])):rates[plan], runs=[]
  const parts=[]
+ // Published double-room price for the first night following the holiday.
+ const nightly=(values,id,date)=>plan==='standard'&&values===prices.double&&date==='2027-01-11'?2800:values[id]
  for(const [qty,k] of rooms){
    parts.push([qty,prices[k],roomNames[k]])
  }
@@ -101,9 +112,9 @@ function invoice(s,plan,rooms){
  for(let i=0;i<s.nights;i++){
    const date=day.toISOString().slice(0,10)
    const id=season(date)
-   const rate=parts.reduce((sum,[qty,values])=>sum+qty*values[id],0)
+   const rate=parts.reduce((sum,[qty,values])=>sum+qty*nightly(values,id,date),0)
    const last=runs.at(-1)
-   if(last&&last.id===id)last.n++
+   if(last&&last.id===id&&last.rate===rate)last.n++
    else runs.push({date,id,rate,n:1})
    total+=rate
    day.setUTCDate(day.getUTCDate()+1)
@@ -111,13 +122,13 @@ function invoice(s,plan,rooms){
  const detail=[]
  for(const run of runs){
    detail.push('С '+dm(run.date)+' · '+run.n+' '+units(run.n))
-   for(const [qty,values,label] of parts)detail.push(label+' · '+qty+' × '+money(values[run.id])+' × '+run.n+' = '+money(qty*values[run.id]*run.n))
+   for(const [qty,values,label] of parts)detail.push(label+' · '+qty+' × '+money(nightly(values,run.id,run.date))+' × '+run.n+' = '+money(qty*nightly(values,run.id,run.date)*run.n))
  }
  const extras=[]
  if(s.parking)extras.push(['Парковка',300*s.nights])
  const changed=runs.length>1&&(s.early||s.late)
  if(!changed){
-   const fee=rooms.reduce((sum,[qty,k])=>sum+qty*prices[k][runs[0].id],0)/2
+   const fee=rooms.reduce((sum,[qty,k])=>sum+qty*nightly(prices[k],runs[0].id,runs[0].date),0)/2
    if(s.early)extras.push(['Ранний заезд',fee])
    if(s.late)extras.push(['Поздний выезд',fee])
  }
@@ -130,6 +141,9 @@ function invoice(s,plan,rooms){
 export function receipt(s){
  const rooms=allocation(s)
  const standard=invoice(s,'standard',rooms)
+ const winter=(!s.plan||s.plan==='standard')&&!s.extra&&festiveStay(s.arrival,s.nights)
+ const mixed=(!s.plan||s.plan==='standard')&&!winter&&!s.extra&&s.arrival<='2027-01-10'&&departure(s)>'2026-12-24'
+ const offer=winter?invoice(s,'standard',rooms,true):null
  const key=s.plan==='academic'?s.academicLabel:s.plan
  const lines=[dm(s.arrival)+' – '+dm(departure(s))+' · '+s.nights+' '+units(s.nights),
    (s.count>3||s.split?'Гостей — '+s.count+' · ':'')+rooms.map(([n,k])=>roomNames[k]+(s.count>3||s.split?' × '+n:'')).join(' + ')+(s.extra?' с доп. местом':'')]
@@ -139,7 +153,11 @@ export function receipt(s){
    lines.push(label+(s.count>3||formula.length>26?'\n':' · ')+formula+money(bill.total))
    details.push(label+'\n'+bill.detail)
  }
- add(names.standard,standard)
+ if(offer){
+   add('Новогодний тариф',offer)
+   lines.push('Выгода — '+money(standard.total-offer.total)+'. В форме выберите «Новогодний стандарт».')
+ }else add(names.standard,standard)
+ if(mixed)lines.push('Акция действует с 24 декабря по 10 января. Для этих дат отдельно уточните скидку у администратора.')
  if(key&&key!=='standard'){
    const bill=invoice(s,pricePlan(s.plan,s.count),rooms)
    add(names[key],bill)
@@ -154,5 +172,5 @@ export function receipt(s){
    lines.push('Наличие и условия уточните у администратора.')
    details.push(rules[key])
  }
- return {text:lines.join('\n'),detail:details.join('\n\n'),total:standard.total}
+ return {text:lines.join('\n'),detail:details.join('\n\n'),total:offer?.total??standard.total,mixed}
 }
