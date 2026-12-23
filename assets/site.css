@@ -389,3 +389,21 @@ dialog:has(#arrival-note) .btn{white-space:normal;line-height:1.35}
  .chat .chat-head{padding-inline:7px}
  .chat-head .chat-temperature svg{width:18px;height:18px}
 }
+
+
+.winter-offer{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(107deg,#f9f4e7,#fffdf7 52%,#eff4ff);color:#202d54}
+.winter-offer:before,.winter-offer:after{content:"";position:absolute;inset:-92px 0 0;z-index:-1;background:radial-gradient(circle at 12px 12px,#6686b563 1.4px,transparent 2px) 0 0/78px 92px,radial-gradient(circle at 45px 60px,#ba913964 1px,transparent 1.6px) 0 0/117px 92px;mask-image:linear-gradient(90deg,black,transparent 26%,transparent 75%,black);pointer-events:none}
+.winter-offer:after{background-position:34px 32px,20px 11px;opacity:.6}
+@media(prefers-reduced-motion:no-preference){.winter-offer:before{animation:winter-drift 4.8s linear 1}}
+@keyframes winter-drift{to{transform:translateY(92px)}}
+.winter-row{display:flex;align-items:center;justify-content:center;gap:clamp(15px,3vw,54px);padding-block:17px;line-height:1.28}
+.winter-star{font:42px/1 serif;color:#987031}
+.winter-row strong,.winter-row small{display:block;color:inherit}
+.winter-row strong{font-size:clamp(17px,1.4vw,22px)}
+.winter-row small{font-size:14px;margin-top:4px}
+.winter-row b{color:#ae103a;font-size:16px}
+.winter-row button{font-family:inherit;font-weight:600;font-size:15px;cursor:pointer;border:none;background:#29345b;color:white;padding:12px 18px;min-height:44px;border-radius:12px}
+.winter-row button:hover{background:#a60c35}
+.winter-row button span{margin-left:7px}
+@media(max-width:980px){.winter-star{display:none}.winter-row{display:grid;grid-template-columns:1fr 1fr;gap:10px 15px;padding-block:14px}.winter-row button{justify-self:start}}
+@media(max-width:600px){.winter-row{grid-template-columns:1fr auto;gap:8px}.winter-row div:first-of-type{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #29345b24;padding-bottom:8px}.winter-row div:first-of-type strong{font-size:15px}.winter-row small{font-size:13px;margin:2px 0 0}.winter-row div:nth-of-type(2){grid-row:2/4}.winter-row b{font-size:14px;text-align:center}.winter-row button{font-size:14px;padding:9px 11px;justify-self:stretch}.winter-row button span{display:none}}

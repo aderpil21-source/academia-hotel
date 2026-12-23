@@ -624,3 +624,46 @@ tabs.forEach((tab, index) => {
     setRoomTab(tabs[next], true);
   });
 });
+
+
+function winterOffer(){
+  const hero = document.querySelector('.home-hero')
+  if(!hero || !a || !b || !g) return
+  const start='2026-12-24', end='2027-01-10'
+  if(hotelDate()>end) return
+  const words={
+    ru:['Новогоднее предложение','24 декабря — 10 января','Двухместный стандарт для двоих','3 900 ₽ за ночь','Скидка 1 800 ₽','Выбрать даты'],
+    en:['New Year offer','24 Dec – 10 Jan','Standard double for two','₽3,900 per night','Save ₽1,800','Choose dates'],
+    de:['Neujahrsangebot','24. Dez. – 10. Jan.','Standard-Doppelzimmer für zwei','3.900 ₽ pro Nacht','1.800 ₽ sparen','Daten wählen'],
+    pl:['Oferta noworoczna','24 gru – 10 sty','Pokój standardowy dla dwojga','3 900 ₽ za noc','Oszczędzasz 1 800 ₽','Wybierz daty'],
+    zh:['新年特惠','12月24日 至 1月10日','标准双人间 · 两人入住','每晚 3,900 ₽','立省 1,800 ₽','选择日期']
+  }
+  const [title,dates,room,price,saving,action]=words[document.documentElement.lang.split('-')[0]]||words.ru
+  const panel=document.createElement('aside')
+  panel.className='winter-offer'
+  panel.setAttribute('aria-label',title)
+  panel.innerHTML=`<div class="wrap winter-row"><span aria-hidden="true" class="winter-star">❄︎</span><div><strong>${title}</strong><small>${dates}</small></div><div><strong>${price}</strong><small>${room}</small></div><b>${saving}</b><button type="button">${action} <span aria-hidden="true">→</span></button></div>`
+  hero.before(panel)
+  function expire(){
+    if(hotelDate()<=end)return false
+    panel.remove()
+    clearInterval(timer)
+    window.removeEventListener('pageshow',expire)
+    return true
+  }
+  const timer=setInterval(expire,15000)
+  window.addEventListener('pageshow',expire)
+  panel.querySelector('button').onclick=()=>{
+    if(expire())return
+    const today=hotelDate()
+    const first=today<start?start:today
+    if(!a.value||a.value<first||a.value>end)a.value=first
+    b.min=nextDate(a.value)
+    if(!b.value||b.value<b.min||b.value>nextDate(end))b.value=b.min
+    g.value='2'
+    g.dispatchEvent(new Event('change',{bubbles:true}))
+    a.focus({preventScroll:true})
+    a.closest('form').scrollIntoView({block:'center'})
+  }
+}
+winterOffer()
