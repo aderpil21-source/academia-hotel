@@ -424,3 +424,6 @@ dialog:has(#arrival-note) .btn{white-space:normal;line-height:1.35}
 .home-hero.winter-show .hero-photo:after{content:"";display:block;padding-top:86%}
 .winter-show .festive-tabs{top:15px;bottom:auto}
 @media(max-width:900px){.home-hero.winter-show .hero-photo{height:auto;min-height:265px;width:100%}}
+
+.home-hero.winter-show .hero-photo .flight-open{inset-inline-end:auto;inset-inline-start:clamp(8px,1.3vw,20px)}
+@media(max-width:600px){.home-hero.winter-show .hero-photo .flight-open{padding-inline:10px;gap:6px;max-width:49%;font-size:12px}}
