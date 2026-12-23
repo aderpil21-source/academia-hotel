@@ -68,7 +68,7 @@ import {suggest} from '../assets/concierge.mjs'
 test('rate sheet, borders and extra services',()=>{
  assert.equal(Object.values(rates).flatMap(r=>Object.values(r).flat()).length,99)
  for(const [date,id] of Object.entries({'01-10':2,'01-11':0,'02-28':0,'03-01':1,'04-30':1,'05-01':2,'10-15':2,'10-16':1,'11-15':1,'11-16':0,'12-23':0,'12-24':2}))assert.equal(season('2026-'+date),id)
- assert.equal(calculate({arrival:'2026-12-25',nights:3}).total,17100)
+ assert.equal(calculate({arrival:'2027-12-25',nights:3}).total,17100)
  assert.equal(calculate({arrival:'2026-12-23',nights:3}).total,14150)
  assert.equal(calculate({arrival:'2026-12-25',nights:3,parking:true,early:true,late:true,extra:'fold'}).total,31200)
  assert.equal(calculate({plan:'base',extra:'fold'}),null)
@@ -471,4 +471,12 @@ test('all room prices, extra beds and dates use actual team size, independent of
  assert.match(small.text.replace(/\s/g,''),/2200₽×7×1\+4560₽×7×1=47320₽/)
  const large=confirmed('15 спортсменов с 23 по 25 декабря')
  assert.match(large.text.replace(/\s/g,''),/15450₽×1\+31350₽×1=46800₽/)
+})
+
+test('New Year 2026/27 follows the public booking offer only for eligible stays',()=>{
+ for(const [arrival,nights,total] of [['2026-12-24',1,3900],['2026-12-25',3,11700],['2026-12-24',18,70200],['2027-01-10',1,3900],['2027-01-10',2,8500],['2027-01-11',1,2800]]){
+   assert.equal(calculate({arrival,nights}).total,total)
+ }
+ assert.equal(calculate({arrival:'2026-12-27',kind:'single'}).total,3250)
+ assert.equal(calculate({arrival:'2026-12-27',kind:'comfort'}).total,4700)
 })
