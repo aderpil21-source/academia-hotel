@@ -634,7 +634,7 @@ function winterOffer(){
 
   const grid=hero.querySelector('.hero-grid'), normal=grid.querySelector('.hero-copy'), photo=grid.querySelector('.hero-photo')
   const words={
-    ru:['Новый год в Калининграде','24 декабря — 10 января','Двухместный стандарт для двоих','3 900 ₽','за ночь','Скидка 1 800 ₽ за ночь','Выбрать даты','О гостинице','Пауза','Продолжить'],
+    ru:['Новый год в Калининграде','24 декабря — 10 января','Двухместный стандарт для двоих','3 900 ₽','за ночь','Скидка 1 800 ₽','Выбрать даты','О гостинице','Пауза','Продолжить'],
     en:['New Year in Kaliningrad','24 Dec – 10 Jan','Standard double for two','₽3,900','per night','Save ₽1,800 per night','Choose dates','Our hotel','Pause','Play'],
     de:['Neujahr in Kaliningrad','24. Dez. – 10. Jan.','Standard-Doppelzimmer für zwei','3.900 ₽','pro Nacht','1.800 ₽ pro Nacht sparen','Daten wählen','Hotel','Pause','Weiter'],
     pl:['Nowy Rok w Kaliningradzie','24 gru – 10 sty','Pokój standardowy dla dwojga','3 900 ₽','za noc','Oszczędzasz 1 800 ₽ za noc','Wybierz daty','Hotel','Pauza','Wznów'],
@@ -659,6 +659,81 @@ function winterOffer(){
   let active=true,paused=motion.matches,tick,frame,last=0,visible=true
   const ctx=canvas.getContext('2d')
   const flakes=Array.from({length:230},()=>({x:Math.random(),y:Math.random(),z:Math.random()**3,w:Math.random()*6.28}))
+  let seconds=0
+  function street(w,h,t){
+    const scale=Math.max(w/560,h/700)
+    ctx.save()
+    ctx.translate((w-560*scale)/2,(h-700*scale)*.65)
+    ctx.scale(scale,scale)
+    // Project the wind-driven tricolour onto the original flagpole.
+    const sky=ctx.createLinearGradient(202,0,243,0)
+    sky.addColorStop(0,'#1b408a');sky.addColorStop(1,'#1a418d')
+    ctx.fillStyle=sky;ctx.fillRect(202,218,36,32)
+    const wind=t*3.2+.65*Math.sin(t*1.6)
+    const length=29+1.6*Math.sin(t*2)
+    for(let i=0;i<60;i++){
+      const u=i/60,phase=u*6.2-wind
+      const x=202+i*length/60,y=220+u*7+u*(2.5*Math.sin(phase)+1.2*Math.sin(phase*1.6))
+      const band=7.6-.8*u+.3*Math.cos(phase)
+      for(let j=0;j<3;j++){
+        ctx.fillStyle=['#fffaff','#103fa4','#d51b25'][j]
+        ctx.fillRect(x,y+j*band,length/60+.45,band+.35)
+      }
+      ctx.fillStyle='rgba(12,21,57,'+(.12+.11*Math.cos(phase))+')'
+      ctx.fillRect(x,y,length/60+.45,band*3)
+    }
+    const ink='#191b28'
+    function line(color,width,...p){
+      ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round'
+      ctx.moveTo(p[0],p[1])
+      for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1])
+      ctx.stroke()
+    }
+    function oval(color,x,y,a,b){
+      ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,Math.PI*2);ctx.fill()
+    }
+    function guest(x,y,dir,coat,pose,size=1,phase=0){
+      ctx.save();ctx.translate(x,y);ctx.scale(dir*size,size)
+      const walk=pose==='walk'||pose==='phone',step=walk?Math.sin(phase):0
+      const sway=walk?-.48*Math.abs(step):.22*Math.sin(2*t+x)
+      oval('#34304850',-2,.2,6,1)
+      for(const side of [-1,1]){
+        const stride=side*(walk?3*step:1.55)
+        const lift=walk?Math.max(0,side*Math.cos(phase))*1.15:0
+        line(ink,1.65,side*.6,-8+sway,stride*.55+lift,-4,stride,-.8-lift,stride+.8,-.7-lift)
+      }
+      ctx.translate(0,sway)
+      line(coat,4.6,0,-13,.1,-7.7)
+      line('#10142465',1.2,-1,-12,-1.2,-7)
+      oval('#ba856e',.3,-16.5,1.6,2)
+      oval(ink,-.15,-17.4,1.95,1.5)
+      line(ink,1,-1.2,-17.2,-1.2,-15.6)
+      line(coat,1.8,-1,-13,-step*1.7,-10,-step*3-1,-8)
+      if(pose==='phone'){
+        line(coat,1.7,1,-13,3,-12,1.6,-16)
+        line(ink,1,1.5,-15,1.5,-17)
+      }else if(pose==='photo'){
+        const raised=Math.min(1,Math.max(0,Math.sin(t*1.45)*2+.75))
+        line(coat,1.8,1,-13,3,-11,4,-12-4*raised)
+        line(ink,1.6,4,-13-4*raised,4,-11-4*raised)
+        if(t%4.33>.94&&t%4.33<1.04)oval('#fff8d8',5,-16,1.4,1.4)
+      }else if(typeof pose==='number'){
+        const reach=Math.exp(-((pose-.11)**2)/.024)
+        line(coat,1.8,1,-13,-1+4*reach,-10-4*reach,-3+8*reach,-9-7*reach)
+      }else line(coat,1.8,1,-13,1+step,-10,1+step*3,-8)
+      ctx.restore()
+    }
+    const turn=t%5.6,half=turn%2.8
+    guest(109+t*6,482,1,'#36364a','walk',.84,t*5.7)
+    guest(476-t*8,536,-1,'#574235','phone',1,t*4.5)
+    guest(255,535,1,'#1e2b43','photo',1)
+    guest(307,535,-1,'#935143','pose',.97)
+    guest(367,554,1,'#842d3c',turn,.92)
+    guest(423,555,-1,'#253344',(turn+2.8)%5.6,.96)
+    const u=(half-.11)/.93
+    if(u>=0&&u<=1)oval('#fffefa',turn<2.8?372+48*u:418-48*u,539+12*u-77*u*(1-u),1.3,1.3)
+    ctx.restore()
+  }
   function snow(now){
     if(!ctx||!active||!visible||document.hidden||paused)return
     frame=requestAnimationFrame(snow)
@@ -673,6 +748,8 @@ function winterOffer(){
       ctx.setTransform(scale,0,0,scale,0,0)
     }
     ctx.clearRect(0,0,w,h)
+    seconds=(seconds+dt)%12
+    street(w,h,seconds)
     for(const f of flakes.slice(0,Math.min(230,Math.round(w*h/1600)+38))){
       f.x=(f.x+dt*(6+f.z*19+Math.sin(now*.001+f.w)*12)/w+1)%1
       f.y=(f.y+dt*(18+f.z*73)/h)%1
@@ -691,6 +768,7 @@ function winterOffer(){
     toggle.setAttribute('aria-label',paused?play:pause)
     toggle.textContent=paused?'▶':'Ⅱ'
     if(paused||!visible||document.hidden)return
+    if(!active)seconds=0
     if(!motion.matches&&active)frame=requestAnimationFrame(snow)
     tick=setTimeout(()=>{if(!grid.querySelector('.hero-copy:focus-within'))active=!active;render()},10000)
   }

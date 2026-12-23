@@ -395,7 +395,7 @@ dialog:has(#arrival-note) .btn{white-space:normal;line-height:1.35}
 .winter-show .hero-copy{grid-area:1/1;min-width:0;transition:opacity .55s,transform .65s;overflow-wrap:anywhere}
 .winter-show .hero-copy[inert]{opacity:0!important;transform:translateY(12px);pointer-events:none;visibility:hidden}
 .winter-show .hero-photo{grid-area:1/2}
-.festive-scene{position:absolute;inset:0;background:linear-gradient(0deg,#10193475,transparent 35%),url("winter-hotel.webp") center 42%/cover;opacity:0;transition:opacity .85s;pointer-events:none}
+.festive-scene{position:absolute;inset:0;background:linear-gradient(0deg,#10193475,transparent 35%),url("winter-hotel.webp?v=facade2") center 65%/cover;opacity:0;transition:opacity .85s;pointer-events:none}
 .winter-active .festive-scene{opacity:1}
 .festive-scene canvas{width:100%;height:100%;display:block}
 .festive-date{color:#f4d9a7;text-transform:uppercase;letter-spacing:.13em;font-size:clamp(12px,1vw,15px);font-weight:600;display:flex;align-items:center;gap:12px}
@@ -417,6 +417,10 @@ dialog:has(#arrival-note) .btn{white-space:normal;line-height:1.35}
  .festive h2{font-size:clamp(31px,8.2vw,48px);margin:10px 0 16px}
  .festive-save{margin-bottom:16px;font-size:15px}
  .festive-tabs{right:12px;bottom:40px}
- .festive-scene{background-position:center 36%}
+ .festive-scene{background-position:center 65%}
 }
 @media(prefers-reduced-motion:reduce){.winter-show *{transition:none!important}}
+
+.home-hero.winter-show .hero-photo:after{content:"";display:block;padding-top:86%}
+.winter-show .festive-tabs{top:15px;bottom:auto}
+@media(max-width:900px){.home-hero.winter-show .hero-photo{height:auto;min-height:265px;width:100%}}
