@@ -4,6 +4,18 @@
     {
       "provider": null,
       "status": "skipped",
+      "startedAt": "2026-12-25T16:13:18.364Z",
+      "finishedAt": "2026-12-25T16:13:18.369Z",
+      "runId": "51812680750",
+      "previousCount": 23,
+      "currentCount": 23,
+      "addedCount": null,
+      "removedCount": null,
+      "reason": "not_configured"
+    },
+    {
+      "provider": null,
+      "status": "skipped",
       "startedAt": "2026-12-24T16:07:10.639Z",
       "finishedAt": "2026-12-24T16:07:10.645Z",
       "runId": "51621308761",
