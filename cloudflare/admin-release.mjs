@@ -1,1 +1,1 @@
-export const ADMIN_RELEASE = 'admin-password-20261211-r4';
+export const ADMIN_RELEASE = 'review-consent-20261231-r5';
