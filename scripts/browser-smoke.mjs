@@ -339,8 +339,15 @@ async function exerciseGuestJourney() {
     throw new Error('Carousel and page indicator disagree at '+index);
   };
   check(find('#messages').scrollHeight<=find('#messages').clientHeight+1,'Greeting requires scrolling');
-  check(track.children.length===7 && dots().length===7 && track.children[0].children.length===2,'Tariff pages missing');
-  check(track.children[0].textContent.includes('Тариф для абитуриентов')&&track.children[1].textContent.includes('Такси'),'Missing applicant or taxi shortcut');
+  // The approved holiday offer adds exactly one button, shifting the applicant shortcut.
+  // Read the same Kaliningrad civil date (not UTC/CI runner's date).
+  const dateParts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kaliningrad',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(({type,value})=>[type,value]));
+  const holiday=[dateParts.year,dateParts.month,dateParts.day].join('-')<='2027-01-10';
+  const expectedPages=holiday?8:7;
+  check(track.children.length===expectedPages && dots().length===expectedPages && track.children[0].children.length===2,'Tariff pages missing: expected '+expectedPages+', got '+track.children.length);
+  const initialLabels=Array.from(track.querySelectorAll('button'),button=>button.textContent);
+  check(initialLabels[0]==='Рассчитать стоимость'&&initialLabels[holiday?2:1]==='Тариф для абитуриентов'&&initialLabels[holiday?3:2]==='Такси до гостиницы','Missing booking, applicant or taxi shortcut');
+  check(holiday?initialLabels[1]==='Новогодний тариф':!initialLabels.includes('Новогодний тариф'),'Unexpected seasonal tariff shortcut');
   const currentDay=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kaliningrad',day:'numeric',month:'long'}).format(new Date());
   check(find('.open-calendar').textContent.includes(currentDay)&&find('.example-question').textContent.includes(currentDay),'Hotel date missing');
   find('.open-calendar').click();
@@ -658,3 +665,4 @@ async function translatedJourney(prefix){
  }
  get('#chatclose').click()
 }
+
