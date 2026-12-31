@@ -1,0 +1,79 @@
+name: Hotel reputation Worker read-only preflight
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact reviewed main commit SHA (40 lowercase hex)
+        required: true
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - 'cloudflare/reputation-preflight-request.json'
+permissions:
+  contents: read
+concurrency:
+  group: reputation-worker-production
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Require exact immutable reviewed commit and explicit request
+        env:
+          EXPECTED_SHA: ${{ github.event_name == 'push' && github.sha || inputs.expected_sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          node --input-type=module - <<'JS'
+          import {execFileSync} from 'node:child_process';
+          import {readFileSync} from 'node:fs';
+          const fail=()=>{console.error('PREFLIGHT_BLOCKED: EXACT_MAIN_OR_MARKER_REQUIRED');process.exit(1)};
+          const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
+          const e=process.env,sha=e.GITHUB_SHA;
+          if(e.GITHUB_REF!=='refs/heads/main'||!/^[a-f0-9]{40}$/.test(sha)||sha!==e.EXPECTED_SHA||git('rev-parse','HEAD')!==sha)fail();
+          if(e.GITHUB_EVENT_NAME==='push'){
+            let marker,parent,changed;
+            const markerPath='cloudflare/reputation-preflight-request.json';
+            try{
+              marker=JSON.parse(readFileSync(markerPath,'utf8'));
+              const history=git('rev-list','--parents','-n','1',sha).split(' ');
+              if(history.length!==2)fail();
+              parent=history[1];
+              changed=git('diff','--name-only',parent,sha).split('\n');
+            }catch{fail()}
+            const allowed=new Set([markerPath,'.github/workflows/reputation-preflight.yml','scripts/reputation-preflight.mjs','test/reputation-preflight.test.mjs']);
+            if(!marker||Object.keys(marker).sort().join(',')!=='operation,reviewed_parent_sha'||marker.operation!=='read-only-reputation-preflight-v1'||!(/^[a-f0-9]{40}$/.test(marker.reviewed_parent_sha))||marker.reviewed_parent_sha!==parent||parent!==e.PUSH_BEFORE||!changed.includes(markerPath)||!changed.every(p=>allowed.has(p)))fail();
+          }else if(e.GITHUB_EVENT_NAME!=='workflow_dispatch')fail();
+          console.log('Exact reviewed commit and request verified');
+          JS
+      - name: Test existing source without exposing stdout
+        run: |
+          npm ci --ignore-scripts >/dev/null 2>&1 || { echo 'PREFLIGHT_BLOCKED: INSTALL_FAILED'; exit 1; }
+          npm test >/dev/null 2>&1 || { echo 'PREFLIGHT_BLOCKED: TESTS_FAILED'; exit 1; }
+          echo 'Local tests passed'
+      - name: Bundle only without any cloud credentials
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          umask 077
+          npx --yes wrangler@4 deploy --dry-run --outdir "$RUNNER_TEMP/reputation-preflight-bundle" >/dev/null 2>&1 || { echo 'PREFLIGHT_BLOCKED: DRY_RUN_FAILED'; exit 1; }
+          echo 'Dry run passed, no upload'
+      - name: Inspect D1 metadata, active bindings and public disabled flags
+        env:
+          EXPECTED_SHA: ${{ github.event_name == 'push' && github.sha || inputs.expected_sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.REPUTATION_CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HAS_ADMIN_MODERATOR_TOKEN: ${{ secrets.ADMIN_MODERATOR_TOKEN != '' }}
+          HAS_ADMIN_VIEWER_TOKEN: ${{ secrets.ADMIN_VIEWER_TOKEN != '' }}
+          HAS_ADMIN_MODERATOR_PASSWORD: ${{ secrets.ADMIN_MODERATOR_PASSWORD != '' }}
+        run: node scripts/reputation-preflight.mjs
