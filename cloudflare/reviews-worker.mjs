@@ -1,11 +1,9 @@
 import {syncSnapshotAlerts} from './review-alerts.mjs';
-import {handleGuestFeedback} from './guest-feedback.mjs';
+import {handleGuestFeedback,guestReviewConfiguration,submitGuestReview} from './guest-feedback.mjs';
 import {listPublishedImports} from './review-import.mjs';
 import {handleAdmin} from './admin.mjs';
-import { normalizeReview } from '../reviews/validation.mjs';
 
 const path = '/api/v1/reviews';
-const maxSize = 12_288;
 
 function response(status, body, origin, headers = {}) {
   const result = new Headers({
@@ -16,33 +14,6 @@ function response(status, body, origin, headers = {}) {
   if (origin) result.set('Access-Control-Allow-Origin', origin);
   if (body !== null) result.set('Content-Type', 'application/json; charset=utf-8');
   return new Response(body === null ? null : JSON.stringify(body), { status, headers: result });
-}
-
-async function reviewFromBody(request) {
-  const reader = request.body?.getReader();
-  if (!reader) return { error: 'invalid_json', status: 400 };
-  const bytes = new Uint8Array(maxSize);
-  let size = 0;
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (size + value.length > maxSize) {
-        await reader.cancel();
-        return { error: 'size', status: 413 };
-      }
-      bytes.set(value, size);
-      size += value.length;
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  try {
-    const review = normalizeReview(JSON.parse(new TextDecoder().decode(bytes.subarray(0, size))));
-    return review ? { review } : { error: 'invalid_review', status: 422 };
-  } catch {
-    return { error: 'invalid_json', status: 400 };
-  }
 }
 
 export default {
@@ -78,28 +49,20 @@ export default {
           // Backward compatibility only before the migration is applied.
           if(!/no such table.*imported_reviews/i.test(String(error.message)))throw error;
         }
-        return response(200, { reviews: results.slice(0,50), externalReviews:imports.reviews, nextOffset: results.length > 50 || imports.hasNext ? offset + 50 : null, acceptsSubmissions: env.REVIEWS_ENABLE_SUBMISSIONS === 'true' }, origin);
+        return response(200, { reviews: results.slice(0,50), externalReviews:imports.reviews, nextOffset: results.length > 50 || imports.hasNext ? offset + 50 : null, acceptsSubmissions: guestReviewConfiguration(env)!==null }, origin);
       }
       if (request.method !== 'POST') return response(405, { error: 'method_not_allowed' }, origin, { Allow: 'GET, POST, OPTIONS' });
       if (!origin) return response(403, { error: 'origin' });
-      if (env.REVIEWS_ENABLE_SUBMISSIONS !== 'true') return response(503, { error: 'submissions_disabled' }, origin);
-      if (request.headers.get('Content-Type')?.split(';')[0].trim() !== 'application/json') return response(415, { error: 'content_type' }, origin);
-      const address = request.headers.get('CF-Connecting-IP');
-      if (!address) return response(403, { error: 'client_address' }, origin);
-      if (!(await env.REVIEW_RATE.limit({ key: 'review:' + address })).success) return response(429, { error: 'rate_limited' }, origin, { 'Retry-After': '60' });
-      if (Number(request.headers.get('Content-Length')) > maxSize) return response(413, { error: 'size' }, origin);
-      const parsed = await reviewFromBody(request);
-      if (!parsed.review) return response(parsed.status, { error: parsed.error }, origin);
-      const { name, rating, text } = parsed.review;
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([name, rating, text])));
-      const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-      await env.REVIEWS_DB.prepare(
-        'INSERT INTO reviews (id, name, rating, body, created_at, fingerprint) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(fingerprint) DO NOTHING'
-      ).bind(crypto.randomUUID(), name, rating, text, new Date().toISOString(), fingerprint).run();
-      return response(202, { status: 'pending' }, origin);
+      const result=await submitGuestReview(request,env,env.REVIEWS_SITE_ORIGIN);
+      const body=await result.json();
+      // Preserve the published legacy CORS contract and familiar error labels.
+      const legacyError={disabled:'submissions_disabled',address:'client_address',body:'invalid_json',json:'invalid_json',review:'invalid_review'};
+      if(body.error&&legacyError[body.error])body.error=legacyError[body.error];
+      return response(result.status,body,origin,result.status===429?{'Retry-After':'60'}:{});
     } catch (error) {
       console.error('Reviews Worker failed', error.name);
       return response(503, { error: 'temporarily_unavailable' }, origin);
     }
   },
 };
+

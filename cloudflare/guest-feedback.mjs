@@ -3,7 +3,7 @@ import {guestHTML,guestJS,guestCSS} from './guest-feedback-ui.mjs';
 const security={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','X-Robots-Tag':'noindex,nofollow','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self';script-src 'self';style-src 'self';img-src 'self';connect-src 'self';object-src 'none';base-uri 'none';frame-ancestors 'none';form-action 'none'"};
 const json=(status,body)=>new Response(JSON.stringify(body),{status,headers:{...security,'Content-Type':'application/json; charset=utf-8'}});
 const asset=(body,type)=>new Response(body,{headers:{...security,'Content-Type':type+'; charset=utf-8'}});
-function configuration(env){
+export function guestReviewConfiguration(env){
   if(env.REVIEWS_ENABLE_SUBMISSIONS!=='true'||env.REVIEWS_GUEST_ENABLED!=='true')return null;
   try{
     const u=new URL(env.REVIEWS_GUEST_POLICY_URL),v=env.REVIEWS_GUEST_POLICY_VERSION;
@@ -17,11 +17,17 @@ export async function handleGuestFeedback(request,env){
   if(path==='/feedback/app.js'&&request.method==='GET')return asset(guestJS,'text/javascript');
   if(path==='/feedback/app.css'&&request.method==='GET')return asset(guestCSS,'text/css');
   if(path!=='/api/v1/guest-review')return json(404,{error:'not_found'});
-  const config=configuration(env);
+  const config=guestReviewConfiguration(env);
   if(request.method==='GET')return json(200,config?{enabled:true,...config}:{enabled:false});
   if(request.method!=='POST')return json(405,{error:'method'});
+  return submitGuestReview(request,env,u.origin);
+}
+
+/** A single write path: both endpoints enforce the same consent and policy. */
+export async function submitGuestReview(request,env,expectedOrigin){
+  const config=guestReviewConfiguration(env);
   if(!config)return json(503,{error:'disabled'});
-  if(request.headers.get('Origin')!==u.origin)return json(403,{error:'origin'});
+  if(!expectedOrigin||request.headers.get('Origin')!==expectedOrigin)return json(403,{error:'origin'});
   if(request.headers.get('Content-Type')?.split(';')[0].trim()!=='application/json')return json(415,{error:'content_type'});
   const address=request.headers.get('CF-Connecting-IP');
   if(!address)return json(403,{error:'address'});
@@ -40,3 +46,4 @@ export async function handleGuestFeedback(request,env){
     return json(202,{status:'pending'});
   }catch(error){console.error('Guest feedback failed',error.name);return json(503,{error:'unavailable'});}
 }
+
