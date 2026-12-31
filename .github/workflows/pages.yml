@@ -20,7 +20,7 @@ jobs:
     outputs:
       review_status: ${{ steps.review_sync.outputs.status }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Refresh authorized review feed
         id: review_sync
         if: github.event.schedule == '0 9 * * *' || github.event_name == 'workflow_dispatch'
@@ -75,7 +75,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
