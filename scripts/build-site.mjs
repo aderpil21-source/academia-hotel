@@ -1,3 +1,4 @@
+import {isPublicPage,publicAssetFilter} from './public-files.mjs';
 import {protectSite} from './protect-site.mjs'
 import {localize} from './localize.mjs'
 import {copyWeather} from './publish-weather.mjs'
@@ -20,7 +21,7 @@ export async function buildSite(source = '.', destination = 'site', newsroom = f
   await rm(output, {recursive: true, force: true});
   await mkdir(output, {recursive: true});
   for (const entry of await readdir(root)) {
-    if (!entry.endsWith('.html')) continue;
+    if (!isPublicPage(entry)) continue;
     let html = await readFile(join(root, entry), 'utf8');
     if (['index.html', 'about.html'].includes(entry)) {
       html = html.replace(/<html\b[^>]*>/, '<html lang="ru" data-reviews-mode="snapshot">');
@@ -29,7 +30,7 @@ export async function buildSite(source = '.', destination = 'site', newsroom = f
     await writeFile(join(output, entry), html);
   }
   for (const entry of ['assets', 'yandex-cards', 'robots.txt', 'sitemap.xml']) {
-    await cp(join(root, entry), join(output, entry), {recursive: true});
+    await cp(join(root, entry), join(output, entry), {recursive: true,filter:publicAssetFilter});
   }
 await pruneGallery(output)
   await copyWeather(join(root,'site-ru'),output)

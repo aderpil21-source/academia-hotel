@@ -10,9 +10,11 @@ test('publication preserves local review mode and ships cards and search files w
   t.after(() => rm(root, {recursive: true, force: true}));
   for (const folder of ['assets', 'yandex-cards', 'site-ru/assets']) await mkdir(join(root, folder), {recursive: true});
   const html = '<html lang="ru"><head><meta content="connect-src \'self\' https://academia-hotel-reviews.aderpil21.workers.dev"></head></html>';
-  for (const name of ['index.html', 'about.html']) await writeFile(join(root, name), html);
+  for (const name of ['index.html', 'about.html', 'editor.html', 'googlee14012e58669d4fb.html']) await writeFile(join(root, name), html);
   for (const name of ['robots.txt', 'sitemap.xml', '.env', 'server.mjs']) await writeFile(join(root, name), 'fixture');
   await writeFile(join(root, 'yandex-cards/01.png'), 'image fixture');
+  await writeFile(join(root, 'assets/client.js.map'), 'source map fixture');
+  await writeFile(join(root, 'assets/.env'), 'private config fixture');
   await writeFile(join(root, 'site-ru/assets/published-reviews.json'), JSON.stringify({own: [], external: []}));
   const out = join(root, 'site');
   await buildSite(root, out);
@@ -21,6 +23,8 @@ test('publication preserves local review mode and ships cards and search files w
   assert.doesNotMatch(result, /workers.dev/);
   assert.ok((await readdir(out)).includes('sitemap.xml'));
   assert.equal(await readFile(join(out, 'yandex-cards/01.png'), 'utf8'), 'image fixture');
-  assert.ok(!(await readdir(out)).some(name => ['.env', 'server.mjs'].includes(name)));
+  assert.ok(!(await readdir(out)).some(name => ['.env', 'server.mjs', 'editor.html'].includes(name)));
+  assert.ok((await readdir(out)).includes('googlee14012e58669d4fb.html'));
+  assert.ok(!(await readdir(join(out,'assets'))).some(name=>['client.js.map','.env'].includes(name)));
   await assert.rejects(buildSite(root, root));
 });
